@@ -1,0 +1,10 @@
+# Template for a document domain pack (BFSI planned after Argus).
+name: example
+version: 0.0.1
+doc_types:
+  example_doc:
+    prompt: prompts/summarise_v1.md
+    fields:
+      amount: {type: money, currency: INR, threshold: 0.95}
+      start_date: {type: date}
+    traps: [revised_term_clause]

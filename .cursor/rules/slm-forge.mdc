@@ -1,0 +1,5 @@
+---
+description: SLM Forge project rules
+alwaysApply: true
+---
+Follow CLAUDE.md in the repo root; it is the single source of project rules. Read docs/build-plan.md and docs/decisions.md before starting work.

@@ -1,0 +1,14 @@
+# Argus (Skopaq self-healing E2E engine): https://github.com/Skopaq-AI/skopaq
+name: argus
+version: 0.1.0
+start: docker compose up -d   # run from a pinned Argus checkout
+model_slots:
+  fast:    {env: SKOPAQ_FAST_MODEL,    candidates: ["ollama/<small-model>"]}
+  default: {env: SKOPAQ_MODEL,         candidates: ["ollama/<mid-model>"]}
+  premium: {env: SKOPAQ_PREMIUM_MODEL, candidates: ["ollama/<mid-model>"]}
+stages:
+  - {name: discover, metrics: [flow_recall, flow_precision]}
+  - {name: generate, metrics: [valid_test_rate, assertion_coverage]}
+  - {name: heal,     metrics: [heal_success_rate, false_heal_rate]}
+fixtures: [todomvc]
+budget_usd: 2.0

@@ -1,0 +1,157 @@
+# SLM Forge roadmap and detailed phase plans
+
+As of 30 Nov 2026. Owner: Abhishek. Repo stays **private** until the open-source checklist at the end passes.
+
+SLM Forge answers one question with evidence: *can this small local model do this job well enough?* The first job is running the stages of **Argus** (the Skopaq self-healing E2E engine). The second, if time and tokens allow, is BFSI document summarisation.
+
+## At a glance
+
+| Phase | Dates (target) | Outcome | Gate | Status |
+| --- | --- | --- | --- | --- |
+| 0. Set up | 30 Nov to 6 Dec | Repo, CI, rules, decisions | Both CI lanes green; TCS answer requested | In progress |
+| 1. Design | 7 to 13 Dec | `docs/design/eval-harness.md` reviewed | Reviewed design; schemas frozen at v1 | Drafted |
+| 2. Fixtures | 14 to 20 Dec | Fixture apps + answer keys + planted breaks | Every variant behaves as labelled (self-test) | Started |
+| 3. Harness core | 21 Dec to 3 Jan | `forge run` drives Argus per stage per model | 3 local + 1 cloud model run unattended; re-run same scores | Started |
+| 4. First report | 4 to 10 Jan | `forge report` Markdown + PDF | Report you'd put in the Argus README | Started |
+| 5. Validate + decide | 11 to 17 Jan | Report shown to 5 people; go/change/stop | One "run it on mine", or a clear pivot | Not started |
+| 6. BFSI pack (optional) | 18 Jan onward | Document pack on public + synthetic docs | Same report quality as Argus | Not started |
+| 7. Open source | When gate passes | Public repo, Apache-2.0 | Open-source checklist all ticked | Not started |
+
+Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first report (end of Phase 4). **M3** public release (Phase 7).
+
+---
+
+## Phase 0: Set up (week 0)
+
+**Objective:** a clean, private repo that any agent (Cursor or Claude Code) can work in safely.
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| Create private GitHub repo `slm-forge`, push scaffold | 0.5 h | `main` exists with this scaffold |
+| Branch protection on `main`: PRs required, CI must pass | 0.5 h | Direct push to main refused |
+| Hosted CI: ruff, mypy (strict), pytest with coverage | done | Green on every push |
+| Register M1 Mac Mini as self-hosted runner, labels `self-hosted, macOS, ollama`; set repo variable `MAC_RUNNER=on` | 1 h | `ollama list` job green |
+| Pull the candidate models on the Mac Mini, record tags and sizes in `LICENSES.md` | 1 h | Table filled |
+| Pin Argus: clone `Skopaq-AI/skopaq` at a fixed commit, record SHA in `targets/argus/target.yaml` | 0.5 h | SHA recorded |
+| TCS: read moonlighting, IP and non-solicit clauses; ask in writing | 1 h | Request sent; answer logged in `docs/decisions.md` |
+| Cursor setup: open repo, confirm `.cursor/rules` loads `CLAUDE.md` | 0.5 h | Agent quotes the rules back |
+
+**Gate:** both CI lanes green; TCS request sent; Argus SHA pinned.
+
+## Phase 1: Design (week 1)
+
+**Objective:** freeze what we measure and how, before writing more code.
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| Review `docs/design/eval-harness.md` (target schema, answer-key schema, result schema, metrics, report) | 2 h | Every open question answered |
+| Fresh-context review (Elephant-Goldfish): a reviewer with no history attacks the design | 1 h | Findings resolved or logged |
+| Decide model shortlist per tier from Mac Mini RAM | 1 h | 3 local candidates + 1 cloud reference in `forge.yaml` |
+| Book the first 3 of 10 validation conversations (QA leads, test-automation people) | 1 h | 3 dates in calendar |
+
+**Gate:** design reviewed; schemas tagged `v1`; 3 conversations booked.
+
+## Phase 2: Fixtures (week 2)
+
+**Objective:** apps where we know the right answer, so scores mean something.
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| `shop-lite` demo app (login, catalogue, cart, checkout) with answer key | done | `flows.yaml`, `specs.yaml`, `variants.yaml` |
+| Planted variants: 3 cosmetic breaks (should heal), 3 real bugs (must fail) | done | Listed in `variants.yaml` |
+| Fixture self-test: reference specs pass on `healthy`, fail on every variant, in a real browser | 2 h | `forge fixture selftest` green on Mac Mini |
+| Second demo app (form-heavy, e.g. a loan or claim application form) | 3 h | Same three files |
+| TodoMVC answer key (discover + generate only; no variants) | 1 h | `flows.yaml` |
+| Version answer keys (`answer_key_version`) and hash them into results | done | Hash appears in every result row |
+
+**Gate:** every variant behaves as labelled; answer keys versioned.
+
+## Phase 3: Harness core (weeks 3 to 4)
+
+**Objective:** one command runs every stage for every model, unattended and reproducibly.
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| Result store: JSONL per run + run manifest (models, Argus SHA, answer-key hash, machine, seed, time) | done | Unit tested |
+| Metrics: flow recall/precision, valid-spec rate, healthy-pass rate, assertion coverage, heal success, false-heal rate, latency, tokens, cost | done | Unit tested with known answers |
+| Argus bridge: runs inside the Argus container, sets model tiers, calls discover / plan / run_test / heal, prints JSON | done (untested on live Argus) | Contract test with fake bridge green |
+| Fixture server with variant switching | done | Unit tested |
+| `forge run`: models × fixtures × stages, budget guard, resumable | done | Fake-bridge end-to-end test green |
+| First live run on Mac Mini with 1 local model | 2 h | Results file with real numbers |
+| Full run: 3 local + 1 cloud reference | 3 h | M1 reached |
+| Determinism check: re-run, compare scores | 1 h | Same scores, or noise documented |
+
+**Gate:** M1; re-run reproduces.
+
+## Phase 4: First report (week 5)
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| `forge report` Markdown: stage-by-model table, false-heal rate up front, worst failures with evidence, reproducibility block | done | Golden-file test green |
+| PDF export (WeasyPrint or headless Chrome) | 2 h | PDF renders, no empty sections |
+| Write the findings paragraph by hand (what a QA lead should conclude) | 1 h | Reviewed fresh |
+| README "Results" section with the reproduce command | 1 h | Copy-paste reproduces |
+
+**Gate:** M2; a report you'd put in the Argus README.
+
+## Phase 5: Validate and decide (week 6)
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| Show the report in 5 of 10 conversations (Mom Test rules: ask about their past, not your idea) | 5 h | Notes in `docs/validation/` |
+| Log every question asked; turn repeated ones into report changes | 1 h | Issues opened |
+| Decide go / change / stop, record why | 0.5 h | Entry in `docs/decisions.md` |
+
+**Gate:** one "run this on our app", or a clear reason to change direction.
+
+## Phase 6: BFSI pack (optional, if tokens allow)
+
+Follows the document-pack design in the full plan: models return fields as JSON, 50 documents (at least 15 real public ones), traps in about 30%, judge-agreement check on 20 hand labels. Reuses the run, store and report engine.
+
+## Phase 7: Open source
+
+See the checklist below. Only after the TCS answer allows it.
+
+---
+
+## Best practices we follow
+
+**Repository**
+- `main` is protected; all work lands through small PRs with CI green.
+- Conventional commit subjects (`feat:`, `fix:`, `test:`, `docs:`); one logical change per commit.
+- Decisions that change a metric, threshold, schema or scope go in `docs/decisions.md` in the same PR.
+- `uv.lock` committed; dependency updates in their own PRs.
+
+**Code**
+- Python 3.11+, typed, `mypy --strict`, `ruff`.
+- Core (`src/forge/`) never names an app or domain; a test enforces it.
+- Pure functions for metrics, so they are unit-testable with known answers.
+- No network or model calls in unit tests; use the fake bridge.
+
+**Evaluation hygiene**
+- Every number carries its manifest: model tag, Argus SHA, answer-key hash, machine, seed, timestamp.
+- Stage isolation: heal is scored with reference specs, not with each model's own generated specs, so a weak generator doesn't hide a strong healer.
+- Planted real bugs make "pass" the wrong answer; that is the false-heal check.
+- Cloud spend is capped per run (`budget_usd`) and cloud models are used only as a reference.
+- Results from different answer-key versions are never compared.
+
+**Security**
+- No secrets in the repo; `.env` is ignored; CI uses repository secrets.
+- Self-hosted runner: dedicated macOS user, repo-scoped, and (once public) approval required for outside contributors' workflows.
+- Public or synthetic data only. Never TCS or client data.
+
+**Working with agents (Cursor / Claude Code)**
+- Start each session by reading `CLAUDE.md`, this roadmap and `docs/decisions.md`.
+- Design non-trivial work in `docs/design/` first; review in a fresh context.
+- An agent may not change a metric or answer key and the code that scores it in the same PR.
+
+## Open-source readiness checklist
+
+- [ ] Written TCS answer permits it
+- [ ] `LICENSE` (Apache-2.0) and `NOTICE` added; `LICENSES.md` lists every model and fixture licence
+- [ ] `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`
+- [ ] Secret scan of full history is clean
+- [ ] Self-hosted runner requires approval for fork PRs
+- [ ] README states scope, limits, and "public or synthetic data only"
+- [ ] First report published with the command to reproduce it
+- [ ] Issue templates: bug, new target, new domain pack
