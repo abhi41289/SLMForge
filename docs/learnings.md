@@ -1,0 +1,96 @@
+# Learnings log
+
+A running record of what we learned building SLM Forge and why the plan changed. Newest first. Add an entry whenever a run, review or decision teaches us something. Decisions themselves go in [decisions.md](decisions.md); this file holds the reasoning and evidence behind them.
+
+---
+
+## 2026-11-30: Argus fixes go upstream
+
+**What we did.** We wrote fixes for the two Argus bugs that the first live run found. They are on the `fix/small-model-robustness` branch of Skopaq-AI/skopaq, with patches in the project files under `argus-fixes/`. All 208 Argus tests pass, and the new tests fail without the fix.
+- `url_matches` is now evaluated (as a substring match, the same way every Argus exporter already handles it). The prompt examples use `url_contains`. An unknown assertion type now **fails** instead of passing.
+- The healer coerces model output: unknown enum values map to `unknown`/`none`, confidence is clamped to [0, 1] (anything unparseable counts as 0), values are cast to strings, and a non-object diagnosis gives no heal. `update_assertion` and `update_test_data` no longer report a heal when nothing matched.
+
+**Learning.** An eval harness pays for itself fastest by finding bugs in the app under test, not by ranking models. Two of the three things blocking small models were Argus bugs, not model limits.
+
+**Still open.** Argus still applies `update_assertion` heals with no guard (see the entry below). Fixing that changes product behaviour, so it is proposed rather than coded.
+
+## 2026-11-30: Stay with small models only
+
+**Decision.** We test small models only (about 4B parameters or fewer) on the 8 GB Mac Mini. No 7B/8B comparison.
+
+**Why.**
+- 8 GB of RAM (with a 4 GB Docker VM for Argus) only fits 3B-class models alongside Argus.
+- The question that matters for Skopaq is "what can a small local model do once Argus is robust to it", and that's answerable on this hardware.
+- It keeps the token budget near zero: the first live run cost $0.
+
+**Effect.** Argus candidates are now `ollama/qwen2.5:3b` and `ollama/llama3.2:3b`. The roadmap adds a re-run on the patched Argus before any wider comparison.
+
+## 2026-11-30: First live run (Mac Mini M1, 8 GB, 3B models)
+
+Full results: `docs/results/2026-11-30-first-live-run.md` (PR #3).
+
+| Model | Discover (shop-lite) | Generate | Heal |
+| --- | --- | --- | --- |
+| qwen2.5:3b | fail (recall 50%) | fail (0% valid specs) | fail (0% healed) |
+| llama3.2:3b | pass (recall 100%) | fail (0 specs) | fail (0% healed) |
+
+**Zero false heals.** Every planted real bug ended as a failing test, but only because nothing healed at all.
+
+**Learnings.**
+1. **Prompt examples get copied verbatim by small models.** Argus's planner prompt used `url_matches` as its example assertion, and qwen copied it into all 13 specs. Argus can't run `url_matches`, so it logged a warning and passed: those tests checked nothing. Forge was right to reject them.
+2. **Model output must be treated as untrusted input.** Argus's healer passed raw model values into `FailureType()`/`FixType()`. 3B models returned `2`, `0.7`, `"update_assertation"`, which crashed 10 of 12 heal cases.
+3. **The bridge must survive the app crashing.** A crash inside Argus's healer used to lose the whole case. The bridge now records it as a failed attempt (`healer_error`) and keeps the test's real status.
+4. **Discovery without login sees one page.** On shop-lite, the crawler only reached the sign-in page. A target needs a way to provide credentials or a logged-in start URL.
+5. **llama3.2:3b's planner produced 0 specs** on both fixtures. That's a model limit worth re-checking after the prompt fix.
+6. **Forge gap:** its list of known assertions lacks `title_contains`, which Argus supports. Left alone so scoring stayed identical across models; fix in a logged decision.
+7. **Ops:** the Argus container is `skopaq-skopaq-1` under docker compose, not `skopaq`. A blanket `results/` in `.gitignore` also hid `docs/results/`.
+
+**Timings.** Building the Argus image took 5 min. shop-lite took 7m42s for all stages and both models; todomvc took 3m56s for discover and generate.
+
+## 2026-11-30: Tether QVAC SDK as an optional runtime
+
+Full assessment: [assessments/qvac.md](assessments/qvac.md).
+
+**Learnings.**
+- The warm path is fast (65 to 67 tok/s on an M1) and `json_schema` output is reliable, which suits field scoring.
+- The cold start is the problem: 129 s cold load, and a silent 12-minute P2P registry timeout unless `fallbackSrc` is set.
+- 1.4 to 1.9 GB installs, a zod advisory, and an unstable 0.x API mean we pin the exact version and pre-warm the cache.
+
+**Effect.** QVAC is an optional runner beside Ollama (roadmap Phase 6b), behind a runtime plug-in interface ([design/runners.md](design/runners.md)).
+
+## 2026-11-30: Argus healer can turn a real bug into a pass
+
+**Finding.** In an integration test against real Argus code (canned LLM), an `update_assertion` fix "healed" the planted wrong cart total (₹1,198 → ₹1,098). Argus applies assertion heals with no guard, so a real regression becomes a passing test.
+
+**Learning.** This is why the **false-heal rate** is the headline metric. A self-healing engine that heals real bugs is worse than one that doesn't heal at all.
+
+**Proposed for Argus (not yet coded):** never auto-apply `update_assertion` on a value the test was written to check. Mark it "needs review" instead, or allow it only behind an explicit setting.
+
+## 2026-11-30: Stage isolation and deterministic scoring
+
+- **Heal is scored with hand-written reference specs,** not each model's own specs. A weak generator must not hide a strong healer.
+- **Fixtures come with variants.** Cosmetic changes (renamed IDs) should heal. Real bugs (wrong total, broken checkout, failed payment) must stay failing.
+- **Flow matching uses keyword sets** in the answer key, so it needs no judge model for v1. Revisit with 20 hand labels if it proves too strict.
+- **Every row records** model, prompt/target version, fixture hash, seed, machine and time, so a run can be reproduced and resumed.
+
+## 2026-11-30: Argus first, BFSI second
+
+**Decision.** The first target is Argus, the Skopaq self-healing E2E engine. The BFSI document pack comes second, only if tokens allow.
+
+**Why.** Testing our own app is a real use case with a real user, and it needs no bank or client data. Argus's LiteLLM model tiers make swapping in local models straightforward.
+
+## 2026-11-30: Generic core with plug-ins
+
+**Decision.** `src/forge/` never names an app or domain (a test enforces it). Apps plug in as `targets/<app>/` and document domains plug in as `domains/<pack>/`.
+
+**Why.** Limiting it to banking made no sense for an open-source tool. Generic eval engines already exist (Promptfoo, DeepEval, RAGAS); what they lack is domain-specific traps, known-answer fixtures and audit-ready reports. That is SLM Forge's edge.
+
+## 2026-11-30: Review of the original brief
+
+What changed from the first plan, and why:
+- **Judge model trust.** The first plan scored faithfulness with RAGAS using a local judge model. A small local judge may score generously and can share the tested model's blind spots. We keep a judge-agreement check on 20 hand labels before any judge score is reported. For Argus we avoid a judge entirely, because answers are known.
+- **Golden-set effort and bias.** Drafting references with a strong model and then grading against them is grading our own homework. The golden set now mixes in real public documents (at least 15 of 50), and model-drafted references are tracked as a bias. Building it is the biggest time cost of the BFSI pack.
+- **Fields scored from JSON, not regex.** Regex over free text gives false failures and is hard to audit. Models return critical fields as JSON beside the summary.
+- **CI on a self-hosted Mac Mini.** Hosted macOS runners can't practically run Ollama, so model runs go to a self-hosted runner labelled `ollama`. Hosted Linux CI runs lint, types and tests only.
+- **Scope cuts.** The consistency metric and `forge compare` moved to Later to protect the first report.
+- **Open source vs private** became a Phase 0 decision, after a TCS contract check. Public or synthetic data only, never TCS or client data.

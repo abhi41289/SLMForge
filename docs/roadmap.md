@@ -4,6 +4,10 @@ As of 30 Nov 2026. Owner: Abhishek. Repo stays **private** until the open-source
 
 SLM Forge answers one question with evidence: *can this small local model do this job well enough?* The first job is running the stages of **Argus** (the Skopaq self-healing E2E engine). The second, if time and tokens allow, is BFSI document summarisation.
 
+## Scope note (30 Nov)
+
+We stay with **small models only** (about 4B parameters or fewer) that fit an 8 GB Mac Mini. No 7B/8B comparison is planned. What we learn goes back to Argus as upstream fixes. Everything we learn is logged in [learnings.md](learnings.md).
+
 ## At a glance
 
 | Phase | Dates (target) | Outcome | Gate | Status |
@@ -11,7 +15,7 @@ SLM Forge answers one question with evidence: *can this small local model do thi
 | 0. Set up | 30 Nov to 6 Dec | Repo, CI, rules, decisions | Both CI lanes green; TCS answer requested | In progress |
 | 1. Design | 7 to 13 Dec | `docs/design/eval-harness.md` reviewed | Reviewed design; schemas frozen at v1 | Drafted |
 | 2. Fixtures | 14 to 20 Dec | Fixture apps + answer keys + planted breaks | Every variant behaves as labelled (self-test) | shop-lite + TodoMVC done |
-| 3. Harness core | 21 Dec to 3 Jan | `forge run` drives Argus per stage per model | 3 local + 1 cloud model run unattended; re-run same scores | Built; needs first live run |
+| 3. Harness core | 21 Dec to 3 Jan | `forge run` drives Argus per stage per model | 3 local + 1 cloud model run unattended; re-run same scores | First live run done (3B models, PR #3) |
 | 4. First report | 4 to 10 Jan | `forge report` Markdown + PDF | Report you'd put in the Argus README | Markdown done |
 | 5. Validate + decide | 11 to 17 Jan | Report shown to 5 people; go/change/stop | One "run it on mine", or a clear pivot | Not started |
 | 6. BFSI pack (optional) | 18 Jan onward | Document pack on public + synthetic docs | Same report quality as Argus | Not started |
@@ -47,7 +51,7 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 | --- | --- | --- |
 | Review `docs/design/eval-harness.md` (target schema, answer-key schema, result schema, metrics, report) | 2 h | Every open question answered |
 | Fresh-context review (Elephant-Goldfish): a reviewer with no history attacks the design | 1 h | Findings resolved or logged |
-| Decide model shortlist per tier from Mac Mini RAM | 1 h | 3 local candidates + 1 cloud reference in `forge.yaml` |
+| Decide model shortlist per tier from Mac Mini RAM | done | Small models only (≤4B, 8 GB Mac Mini): qwen2.5:3b, llama3.2:3b; 1 cloud reference |
 | Book the first 3 of 10 validation conversations (QA leads, test-automation people) | 1 h | 3 dates in calendar |
 
 **Gate:** design reviewed; schemas tagged `v1`; 3 conversations booked.
@@ -78,8 +82,10 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 | Argus bridge: runs inside the Argus container, sets model tiers, calls discover / plan / run_test / heal, prints JSON | done | Integration test against real Argus code (canned LLM) green |
 | Fixture server with variant switching | done | Unit tested |
 | `forge run`: models × fixtures × stages, budget guard, resumable | done | Fake-bridge end-to-end test green |
-| First live run on Mac Mini with 1 local model | 2 h | Results file with real numbers |
-| Full run: 3 local + 1 cloud reference | 3 h | M1 reached |
+| First live run on Mac Mini with 1 local model | done | `docs/results/2026-11-30-first-live-run.md` (PR #3) |
+| Fix the two Argus bugs found in the live run (upstream PR) | done | Patches ready; Argus PR needs push access |
+| Re-run both 3B models on the patched Argus pin | 1 h | Before/after table in the results doc |
+| Full run: up to 3 small local models (≤4B) + 1 cloud reference | 3 h | M1 reached |
 | Determinism check: re-run, compare scores | 1 h | Same scores, or noise documented |
 
 **Gate:** M1; re-run reproduces.
