@@ -19,5 +19,6 @@ SLM Forge tests the AI inside a product, not the product: is this small local mo
 - Design anything non-trivial in docs/design/ first and get it reviewed in a fresh context.
 
 ## Commands
-- `uv run ruff check . && uv run mypy src && uv run pytest` before every commit.
-- Model runs happen on the self-hosted Mac Mini runner (label `ollama`), never on hosted CI.
+- Before every commit: `uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest --cov=forge --cov-fail-under=80`
+- Also: `uv run forge target validate targets/argus` and (with Chromium) `uv run forge fixture selftest targets/argus/fixtures/shop-lite`
+- Model runs happen on the self-hosted Mac Mini runner (label `ollama`), never on hosted CI. Hosted CI covers lint, types, unit+coverage (3.11/3.12), target validate, and fixture selftest.

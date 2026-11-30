@@ -1,19 +1,103 @@
+# Hosted CI for SLM Forge. Model runs stay on the self-hosted Mac Mini (ollama-smoke).
 name: ci
-on: [push, pull_request]
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+  UV_FROZEN: "1"
+
 jobs:
-  checks:
+  lint:
+    name: lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
-      - run: uv sync --extra browser --extra deepeval
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      - run: uv sync --group dev
       - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      # browser + deepeval so mypy sees playwright and deepeval imports used by src/
+      - run: uv sync --group dev --extra browser --extra deepeval
       - run: uv run mypy src
-      - run: uv run pytest -q
+
+  unit:
+    name: unit (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python-version }}
+      - run: uv sync --group dev --extra browser --extra deepeval
+      - name: pytest with coverage
+        run: >
+          uv run pytest -q
+          --cov=forge
+          --cov-report=term-missing:skip-covered
+          --cov-fail-under=80
+
+  target-validate:
+    name: target validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      - run: uv sync --group dev
+      - run: uv run forge --help
+      - run: uv run forge target validate targets/argus
+
+  fixture-selftest:
+    name: fixture selftest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      - run: uv sync --group dev --extra browser
+      - name: install Chromium for Playwright
+        run: uv run playwright install --with-deps chromium
+      - name: shop-lite variants behave as labelled
+        run: uv run forge fixture selftest targets/argus/fixtures/shop-lite
+
   ollama-smoke:
-    # Self-hosted M1 Mac Mini with Ollama. Runs only after you register the runner.
+    name: ollama smoke
+    # Self-hosted M1 Mac Mini with Ollama. Opt in with repo variable MAC_RUNNER=on.
     if: github.event_name == 'push' && vars.MAC_RUNNER == 'on'
     runs-on: [self-hosted, macOS, ollama]
     steps:
       - uses: actions/checkout@v4
-      - run: ollama list
+      - name: Ollama is up
+        run: ollama list

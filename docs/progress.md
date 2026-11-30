@@ -11,6 +11,9 @@ Updated: 2026-11-30. Newest first. Update this file in every PR that changes the
 ## Done
 | Date | What | Where |
 | --- | --- | --- |
+| 30 Nov | README rewritten for public: CI job table, requirements, scope/limits, docs index | This PR |
+| 30 Nov | Hosted CI upgraded: lint+format, mypy, unit+coverage on 3.11/3.12, `forge target validate`, Playwright fixture selftest; ollama smoke stays Mac-only | This PR |
+| 30 Nov | Missing `docs/assessments/qvac.md` added | PR #7 |
 | 30 Nov | PRs #1 to #5 merged; stacked work (QVAC, learnings, plug-ins) brought into `main` | PR #6 |
 | 30 Nov | Plug-in refactor: `forge.cases`, DeepEval metrics, Promptfoo provider and assertions, parity test | This PR |
 | 30 Nov | Evaluation rigor plan (model selection, credibility, p95/pass^k) and `forge.stats` | This PR, [evaluation-rigor.md](design/evaluation-rigor.md) |
