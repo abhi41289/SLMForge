@@ -35,6 +35,17 @@ ignore = ["B008"]  # typer declares options as defaults
 addopts = "-m 'not integration'"
 testpaths = ["tests"]
 markers = ["integration: needs a local Argus checkout and a browser (ARGUS_DIR)"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["forge"]
+branch = false
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:"]
 
 [tool.mypy]
 strict = true

@@ -90,10 +90,14 @@ def _discover_case(row: dict[str, Any], key: AnswerKey, min_recall: float) -> Ev
     fs = score_flows(flows, key.flows)
     critical_ok = fs.critical_recall >= 1.0
     passed = row["outcome"] == "ok" and fs.recall >= min_recall and critical_ok
-    reason = _error_reason(row) if row["outcome"] == "error" else (
-        f"found {len(fs.matched)}/{len(key.flows)} flows"
-        + (f"; missed {', '.join(fs.missed)}" if fs.missed else "")
-        + ("" if critical_ok else "; a critical flow was missed")
+    reason = (
+        _error_reason(row)
+        if row["outcome"] == "error"
+        else (
+            f"found {len(fs.matched)}/{len(key.flows)} flows"
+            + (f"; missed {', '.join(fs.missed)}" if fs.missed else "")
+            + ("" if critical_ok else "; a critical flow was missed")
+        )
     )
     return EvalCase(
         **_base(row),

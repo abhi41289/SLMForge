@@ -36,7 +36,7 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 | --- | --- | --- |
 | Create private GitHub repo `slm-forge`, push scaffold | 0.5 h | `main` exists with this scaffold |
 | Branch protection on `main`: PRs required, CI must pass | 0.5 h | Direct push to main refused |
-| Hosted CI: ruff, mypy (strict), pytest with coverage | done | Green on every push |
+| Hosted CI: ruff (+format), mypy (strict), pytest+coverage on 3.11/3.12, target validate, fixture selftest | done | Green on every push |
 | Register M1 Mac Mini as self-hosted runner, labels `self-hosted, macOS, ollama`; set repo variable `MAC_RUNNER=on` | 1 h | `ollama list` job green |
 | Pull the candidate models on the Mac Mini, record tags and sizes in `LICENSES.md` | 1 h | Table filled |
 | Pin Argus: clone `Skopaq-AI/skopaq` at a fixed commit, record SHA in `targets/argus/target.yaml` | 0.5 h | SHA recorded |

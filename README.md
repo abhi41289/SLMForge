@@ -35,11 +35,14 @@ PROMPTFOO_PYTHON=.venv/bin/python PROMPTFOO_DISABLE_TELEMETRY=1 \
 ## Quick start
 
 ```bash
-uv sync --extra browser
+uv sync --extra browser --extra deepeval
 uv run forge target validate targets/argus
-uv run pytest                                   # unit + end-to-end with the fake bridge
-FORGE_CHROMIUM=/path/to/chrome uv run forge fixture selftest targets/argus/fixtures/shop-lite
+uv run pytest --cov=forge --cov-fail-under=80   # unit + end-to-end with the fake bridge
+uv run playwright install chromium
+uv run forge fixture selftest targets/argus/fixtures/shop-lite
 ```
+
+Hosted CI runs lint, format, mypy, unit tests with coverage (Python 3.11 and 3.12), target validate, and the shop-lite fixture selftest. Model runs stay on the self-hosted Mac Mini (`ollama` runner).
 
 ## Live run against Argus (on the Mac Mini)
 
