@@ -87,7 +87,11 @@ async def _heal(req: dict[str, Any], meter: _UsageMeter) -> dict[str, Any]:
     for _ in range(int(req.get("max_attempts", 3))):
         if str(result.status) == "passed":
             break
-        healed = await healer.heal(spec, result)
+        try:
+            healed = await healer.heal(spec, result)
+        except Exception as exc:  # Argus could not use the model's diagnosis (e.g. a non-enum failure_type)
+            attempts.append({"fix": None, "status": "healer_error", "error": f"{type(exc).__name__}: {exc}"})
+            break
         if healed is None:
             attempts.append({"fix": None, "status": "gave_up", "error": result.error_message})
             break
