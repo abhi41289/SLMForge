@@ -15,6 +15,7 @@ SLM Forge answers one question with evidence: *can this small local model do thi
 | 4. First report | 4 to 10 Jan | `forge report` Markdown + PDF | Report you'd put in the Argus README | Markdown done |
 | 5. Validate + decide | 11 to 17 Jan | Report shown to 5 people; go/change/stop | One "run it on mine", or a clear pivot | Not started |
 | 6. BFSI pack (optional) | 18 Jan onward | Document pack on public + synthetic docs | Same report quality as Argus | Not started |
+| 6b. QVAC runner (optional) | With Phase 6 | Same models on Ollama and QVAC, side by side | Runtime recorded in every row; QVAC numbers reproducible | Assessed ([report](assessments/qvac.md)) |
 | 7. Open source | When gate passes | Public repo, Apache-2.0 | Open-source checklist all ticked | Not started |
 
 Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first report (end of Phase 4). **M3** public release (Phase 7).
@@ -107,6 +108,21 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 ## Phase 6: BFSI pack (optional, if tokens allow)
 
 Follows the document-pack design in the full plan: models return fields as JSON, 50 documents (at least 15 real public ones), traps in about 30%, judge-agreement check on 20 hand labels. Reuses the run, store and report engine.
+
+## Phase 6b: QVAC runner (optional)
+
+**Objective:** run document-pack models on Tether's QVAC SDK as well as Ollama, so a report can show whether a score comes from the model or the runtime. Background: [QVAC assessment](assessments/qvac.md). Design: [runners note](design/runners.md).
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| Runtime plug-in interface in core (`complete` with schema, seed, temperature, stats) | 2 h | Ollama runtime passes the existing tests through it |
+| `runtimes/qvac/bridge.mjs` on `@qvac/sdk` pinned to 0.25.0, with `fallbackSrc` always set | 3 h | Contract test with a tiny GGUF green |
+| Pre-warm `~/.qvac` on the Mac Mini; report cold load apart from latency | 1 h | Cold and warm numbers in separate report rows |
+| Re-run the invoice case from the assessment as a golden-set item in both runtimes | 1 h | Same 10-trial table produced by `forge run` |
+| Security gate: `npm audit` clean or zod advisory (GHSA-mrhx-c7xc-m3w5) logged as accepted | 0.5 h | Entry in `docs/decisions.md` |
+| Send the feedback list from the assessment to Tether if they respond to the application | 0.5 h | Sent, date logged |
+
+**Gate:** the same model scored on both runtimes, with runtime and version in every row.
 
 ## Phase 7: Open source
 

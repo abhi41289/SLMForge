@@ -5,7 +5,7 @@ Local-first evaluation harness for small language models. It answers one questio
 Two kinds of plug-in sit on a generic core:
 
 - **App targets** (`targets/<app>/`): evaluate an AI app stage by stage on fixture apps with known answers. First target: **Argus**, the Skopaq self-healing E2E test engine.
-- **Domain packs** (`domains/<pack>/`): evaluate document summarisation and field extraction for one domain. BFSI is planned after Argus.
+- **Domain packs** (`domains/<pack>/`): evaluate document summarisation and field extraction for one domain. BFSI is planned after Argus, on Ollama and optionally on Tether's QVAC SDK ([assessment](docs/assessments/qvac.md)).
 
 Status: Phases 0 to 4 built and tested with a fake bridge and against real Argus code with a canned LLM. First live run with local models is next. See [docs/roadmap.md](docs/roadmap.md).
 
