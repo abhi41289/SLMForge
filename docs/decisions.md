@@ -11,3 +11,5 @@
 | 2026-11-30 | Heal is scored with hand-written reference specs, not each model's own specs | Stage isolation: a weak generator must not hide a strong healer |
 | 2026-11-30 | Flow matching uses keyword sets in the answer key (deterministic) | No judge needed for v1; revisit with 20 hand labels |
 | 2026-11-30 | Finding: Argus's healer applies `update_assertion` fixes with no guard | Integration test shows a wrong cart total becomes a passing test when the model proposes it; this is the false heal the report leads with |
+| 2026-11-30 | QVAC SDK (Tether) assessed: adopt for evaluation work, not production yet | Fast warm path and reliable JSON-schema output; but 12-min silent P2P failure, zod advisory, unstable 0.x API. See docs/assessments/qvac.md |
+| 2026-11-30 | QVAC becomes an optional second runtime for domain packs (Phase 6b), pinned with `fallbackSrc` always set | Lets reports separate model quality from runtime; avoids the registry timeout in CI |
