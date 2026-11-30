@@ -3,13 +3,13 @@ name: argus
 version: 0.2.0
 pin:
   repo: https://github.com/Skopaq-AI/skopaq
-  commit: TBD   # Phase 0: record the exact commit you run against
+  commit: 03427e25104ff801a47121ae07f8e2ecf3af50d3
 start: docker compose up -d   # from the pinned Argus checkout
 bridge:
   # Copy the bridge into the running Argus container once, then call it per request.
   setup:
-    - [docker, cp, targets/argus/bridge.py, "skopaq:/app/forge_bridge.py"]
-  command: [docker, exec, -i, skopaq, python, /app/forge_bridge.py]
+    - [docker, cp, targets/argus/bridge.py, "skopaq-skopaq-1:/app/forge_bridge.py"]
+  command: [docker, exec, -i, skopaq-skopaq-1, python, /app/forge_bridge.py]
   timeout_s: 900
 fixture_host: host.docker.internal   # how the Argus container reaches the fixture server
 model_slots:   # small models only (8 GB Mac Mini); see docs/learnings.md
