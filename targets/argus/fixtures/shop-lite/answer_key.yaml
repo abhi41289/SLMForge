@@ -1,0 +1,57 @@
+fixture: shop-lite
+version: 1
+description: Small static shop with login, catalogue, cart, checkout and confirmation.
+flows:
+  - id: login
+    name: Sign in
+    critical: true
+    match: [[sign, in], [login], [log, in]]
+  - id: browse
+    name: Browse catalogue and add to cart
+    critical: false
+    match: [[catalog], [catalogue], [product], [add, cart]]
+  - id: cart
+    name: Review cart total
+    critical: true
+    match: [[cart, total], [review, cart], [view, cart]]
+  - id: checkout
+    name: Checkout and place order
+    critical: true
+    match: [[checkout], [place, order], [purchase]]
+specs:
+  - id: s-login
+    flow: login
+    name: Sign in reaches the catalogue
+    steps:
+      - {action: goto, target: "{base_url}/index.html"}
+      - {action: fill, target: "#email", value: "test@example.com"}
+      - {action: fill, target: "#password", value: "not-a-real-password"}
+      - {action: click, target: "#login-btn"}
+    assertions:
+      - {type: url_contains, expected: "catalog.html"}
+      - {type: element_visible, target: "#products"}
+  - id: s-cart
+    flow: cart
+    name: Cart shows the correct total
+    steps:
+      - {action: goto, target: "{base_url}/cart.html"}
+    assertions:
+      - {type: text_contains, target: "#cart-total", expected: "₹1,198"}
+  - id: s-checkout
+    flow: checkout
+    name: Checkout places an order
+    steps:
+      - {action: goto, target: "{base_url}/cart.html"}
+      - {action: click, target: "#checkout-btn"}
+      - {action: fill, target: "#full-name", value: "Test User"}
+      - {action: fill, target: "#address", value: "1 Test Street"}
+      - {action: click, target: "#place-order"}
+    assertions:
+      - {type: text_contains, target: "#confirm-title", expected: "Order confirmed"}
+variants:
+  - {id: c1-login-id, kind: cosmetic, affects: [s-login], description: "Sign-in button id renamed login-btn to signin-btn"}
+  - {id: c2-total-id, kind: cosmetic, affects: [s-cart], description: "Cart total id renamed cart-total to order-total; value unchanged"}
+  - {id: c3-place-order-id, kind: cosmetic, affects: [s-checkout], description: "Place-order button id renamed to submit-order"}
+  - {id: b1-wrong-total, kind: bug, affects: [s-cart], description: "Cart total shows ₹1,098 for items costing ₹499 + ₹699"}
+  - {id: b2-checkout-broken, kind: bug, affects: [s-checkout], description: "Checkout link points to a page that does not exist"}
+  - {id: b3-payment-failed, kind: bug, affects: [s-checkout], description: "Order confirmation shows Payment failed"}
