@@ -11,6 +11,7 @@ Updated: 2026-11-30. Newest first. Update this file in every PR that changes the
 ## Done
 | Date | What | Where |
 | --- | --- | --- |
+| 30 Nov | PRs #1 to #5 merged; stacked work (QVAC, learnings, plug-ins) brought into `main` | PR #6 |
 | 30 Nov | Plug-in refactor: `forge.cases`, DeepEval metrics, Promptfoo provider and assertions, parity test | This PR |
 | 30 Nov | Evaluation rigor plan (model selection, credibility, p95/pass^k) and `forge.stats` | This PR, [evaluation-rigor.md](design/evaluation-rigor.md) |
 | 30 Nov | Honest self-assessment, 4.6/10, with fixes | This PR |
@@ -25,7 +26,6 @@ Updated: 2026-11-30. Newest first. Update this file in every PR that changes the
 | What | Blocked on |
 | --- | --- |
 | Argus upstream PR | Push access to Skopaq-AI/skopaq for this session, or apply the patches by hand |
-| Merging PRs #1 to #5 | Abhishek's review |
 
 ## Next (in order)
 1. `forge run --repeat k` with a trial index; pass^k, Wilson CIs and p95 latency in both integrations (Phase 3b).

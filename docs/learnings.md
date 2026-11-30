@@ -4,6 +4,10 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ---
 
+## 2026-11-30: Stacked PRs merge into their base, not main
+
+Merging PRs #2, #4 and #5 put their work into the branch each one was stacked on, not into `main`. A follow-up PR brought it all in. **Learning:** open PRs against `main` by default. If you do stack them, retarget each PR to `main` as soon as the one below it merges.
+
 ## 2026-11-30: Score the tail, and prove the numbers can be trusted
 
 **What changed.** We wrote down how we pick models, why each metric is credible and how we score the tail ([evaluation-rigor.md](design/evaluation-rigor.md)). We added `forge.stats` (Wilson intervals, pass^k, p95) and an honest self-assessment: **4.6/10** ([self-assessment](assessments/slm-forge-self-assessment.md)).
