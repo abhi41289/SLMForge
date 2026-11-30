@@ -12,10 +12,10 @@ bridge:
   command: [docker, exec, -i, skopaq, python, /app/forge_bridge.py]
   timeout_s: 900
 fixture_host: host.docker.internal   # how the Argus container reaches the fixture server
-model_slots:
-  fast:    {env: SKOPAQ_FAST_MODEL,    candidates: ["ollama/qwen2.5:7b", "ollama/llama3.1:8b"]}
-  default: {env: SKOPAQ_MODEL,         candidates: ["ollama/qwen2.5:7b", "ollama/llama3.1:8b"]}
-  premium: {env: SKOPAQ_PREMIUM_MODEL, candidates: ["ollama/qwen2.5:7b", "ollama/llama3.1:8b"]}
+model_slots:   # small models only (8 GB Mac Mini); see docs/learnings.md
+  fast:    {env: SKOPAQ_FAST_MODEL,    candidates: ["ollama/qwen2.5:3b", "ollama/llama3.2:3b"]}
+  default: {env: SKOPAQ_MODEL,         candidates: ["ollama/qwen2.5:3b", "ollama/llama3.2:3b"]}
+  premium: {env: SKOPAQ_PREMIUM_MODEL, candidates: ["ollama/qwen2.5:3b", "ollama/llama3.2:3b"]}
 stages:
   - {name: discover, metrics: [flow_recall, critical_flow_recall, flow_precision]}
   - {name: generate, metrics: [valid_spec_rate, healthy_pass_rate, flow_coverage]}

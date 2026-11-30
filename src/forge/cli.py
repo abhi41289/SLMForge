@@ -44,7 +44,7 @@ def target_validate(path: Path) -> None:
 @app.command()
 def run(
     target: Path = typer.Argument(..., help="Target directory or target.yaml"),
-    models: str = typer.Option(..., help="Comma-separated model tags, e.g. ollama/qwen2.5:7b"),
+    models: str = typer.Option(..., help="Comma-separated model tags, e.g. ollama/qwen2.5:3b"),
     fixtures: str = typer.Option("", help="Comma-separated fixtures (default: all in target.yaml)"),
     stages: str = typer.Option(",".join(STAGES), help="Comma-separated stages"),
     results: Path = typer.Option(RESULTS, help="Results directory"),

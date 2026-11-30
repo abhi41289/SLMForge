@@ -13,3 +13,6 @@
 | 2026-11-30 | Finding: Argus's healer applies `update_assertion` fixes with no guard | Integration test shows a wrong cart total becomes a passing test when the model proposes it; this is the false heal the report leads with |
 | 2026-11-30 | QVAC SDK (Tether) assessed: adopt for evaluation work, not production yet | Fast warm path and reliable JSON-schema output; but 12-min silent P2P failure, zod advisory, unstable 0.x API. See docs/assessments/qvac.md |
 | 2026-11-30 | QVAC becomes an optional second runtime for domain packs (Phase 6b), pinned with `fallbackSrc` always set | Lets reports separate model quality from runtime; avoids the registry timeout in CI |
+| 2026-11-30 | Small models only (≤4B, fits 8 GB); no 7B/8B comparison | The Mac Mini has 8 GB; the interesting question is what small models can do once Argus is robust to them |
+| 2026-11-30 | Argus bugs found by Forge are fixed upstream in Argus, not worked around in Forge scoring | Scores must reflect Argus as shipped at the pinned commit; re-run after each upstream fix |
+| 2026-11-30 | Keep a running learnings log in `docs/learnings.md` | One place for what we learned and why plans changed |
