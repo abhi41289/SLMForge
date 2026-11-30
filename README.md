@@ -1,6 +1,8 @@
 # SLM Forge
 
-Local-first evaluation harness for small language models. It answers one question with evidence: **can this local model do this job well enough?**
+SLM Forge tests **the AI inside a product, not the product**. It answers one question with evidence: **is this small local model good enough for this step of an AI agent's job?** Scores come from product outcomes (did the generated test run, did it catch the planted bug, did a heal hide a real bug), not from how the text reads.
+
+It is a plug-in for the eval frameworks you already use: **DeepEval** metrics, a **Promptfoo** provider and assertions, and RAGAS reused for document packs. See [framework integrations](docs/design/framework-integrations.md), [evaluation rigor](docs/design/evaluation-rigor.md), [progress](docs/progress.md) and our [honest self-assessment](docs/assessments/slm-forge-self-assessment.md) (4.6/10 today).
 
 Two kinds of plug-in sit on a generic core:
 
@@ -18,6 +20,17 @@ Status: Phases 0 to 4 built. The first live run (3B models on an 8 GB Mac Mini) 
 | Heal | heal success rate, **false-heal rate** (a real bug "healed" into a passing test), correct-fail rate |
 
 See [docs/examples/demo-report.md](docs/examples/demo-report.md) for the report layout (fake data).
+
+## Score a run in DeepEval or Promptfoo
+
+```bash
+uv sync --extra browser --extra deepeval
+# DeepEval: one test case per discovery, generated spec and heal attempt
+FORGE_RUN=results/<run_id> DEEPEVAL_TELEMETRY_OPT_OUT=YES uv run deepeval test run targets/argus/evals/test_deepeval.py
+# Promptfoo: one column per model, one row per fixture and stage (Argus and Ollama running)
+PROMPTFOO_PYTHON=.venv/bin/python PROMPTFOO_DISABLE_TELEMETRY=1 \
+  npx promptfoo@0.126.0 eval -c targets/argus/evals/promptfooconfig.yaml -j 1
+```
 
 ## Quick start
 

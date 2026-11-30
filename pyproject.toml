@@ -7,6 +7,8 @@ dependencies = ["typer>=0.12", "pydantic>=2.7", "pyyaml>=6.0"]
 
 [project.optional-dependencies]
 browser = ["playwright>=1.40"]
+deepeval = ["deepeval>=3.0"]
+ragas = ["ragas>=0.2"]
 
 [project.scripts]
 forge = "forge.cli:app"
@@ -31,7 +33,18 @@ ignore = ["B008"]  # typer declares options as defaults
 
 [tool.pytest.ini_options]
 addopts = "-m 'not integration'"
+testpaths = ["tests"]
 markers = ["integration: needs a local Argus checkout and a browser (ARGUS_DIR)"]
 
 [tool.mypy]
 strict = true
+
+[[tool.mypy.overrides]]
+module = ["deepeval.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["forge.integrations.deepeval"]
+disallow_untyped_calls = false
+disallow_subclassing_any = false
+warn_unused_ignores = false

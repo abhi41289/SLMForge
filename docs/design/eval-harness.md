@@ -1,5 +1,7 @@
 # Design: evaluation harness v1 (app targets)
 
+> Partly superseded (2026-11-30): the runner and report parts are replaced by framework integrations. See [framework-integrations.md](framework-integrations.md) and [evaluation-rigor.md](evaluation-rigor.md). Fixtures, bridge protocol, answer keys and metrics below still apply.
+
 Status: draft for Phase 1 review. Schemas below are `v1`.
 
 ## Question the harness answers

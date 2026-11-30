@@ -2,11 +2,11 @@
 
 As of 30 Nov 2026. Owner: Abhishek. Repo stays **private** until the open-source checklist at the end passes.
 
-SLM Forge answers one question with evidence: *can this small local model do this job well enough?* The first job is running the stages of **Argus** (the Skopaq self-healing E2E engine). The second, if time and tokens allow, is BFSI document summarisation.
+**Direction:** SLM Forge tests **the AI inside a product, not the product**. It answers *is this model good enough for this step of an AI agent's job?*, scored by product outcomes: did the generated test run, did it catch the planted bug, did a heal hide a real bug. Argus (the Skopaq self-healing E2E engine) is the first agent under test. SLM Forge plugs into DeepEval and Promptfoo (and reuses RAGAS for documents) instead of building its own runner UI and reports. See [framework-integrations.md](design/framework-integrations.md), [evaluation-rigor.md](design/evaluation-rigor.md) and the live [progress tracker](progress.md).
 
 ## Scope note (30 Nov)
 
-We stay with **small models only** (about 4B parameters or fewer) that fit an 8 GB Mac Mini. No 7B/8B comparison is planned. What we learn goes back to Argus as upstream fixes. Everything we learn is logged in [learnings.md](learnings.md).
+We stay with **small models only** (about 4B parameters or fewer) that fit an 8 GB Mac Mini, picked by written criteria rather than ad hoc ([evaluation-rigor.md](design/evaluation-rigor.md) §1). No 7B/8B comparison is planned. What we learn goes back to Argus as upstream fixes. Everything we learn is logged in [learnings.md](learnings.md).
 
 ## At a glance
 
@@ -16,9 +16,11 @@ We stay with **small models only** (about 4B parameters or fewer) that fit an 8 
 | 1. Design | 7 to 13 Dec | `docs/design/eval-harness.md` reviewed | Reviewed design; schemas frozen at v1 | Drafted |
 | 2. Fixtures | 14 to 20 Dec | Fixture apps + answer keys + planted breaks | Every variant behaves as labelled (self-test) | shop-lite + TodoMVC done |
 | 3. Harness core | 21 Dec to 3 Jan | `forge run` drives Argus per stage per model | 3 local + 1 cloud model run unattended; re-run same scores | First live run done (3B models, PR #3) |
-| 4. First report | 4 to 10 Jan | `forge report` Markdown + PDF | Report you'd put in the Argus README | Markdown done |
+| 2b. Fresh fixtures | With Phase 3b | Fixtures randomized from a seed (ids, labels, prices), held-out seeds | Same planted meaning, different surface each seed | Not started |
+| 3b. Rigor | 21 Dec to 3 Jan | Candidate set v1, `--repeat k`, pass^k, Wilson CIs, p95 latency | ≥30 bug + 30 cosmetic cases per model; tail measures in every report | Stats module done |
+| 4. First report | 4 to 10 Jan | Results in DeepEval and Promptfoo (no own report engine) | A Promptfoo matrix you'd put in the Argus README | Integrations done; `forge report` frozen |
 | 5. Validate + decide | 11 to 17 Jan | Report shown to 5 people; go/change/stop | One "run it on mine", or a clear pivot | Not started |
-| 6. BFSI pack (optional) | 18 Jan onward | Document pack on public + synthetic docs | Same report quality as Argus | Not started |
+| 6. BFSI pack (optional) | 18 Jan onward | Document pack: RAGAS faithfulness + our field and trap checks | Same report quality as Argus | Not started |
 | 6b. QVAC runner (optional) | With Phase 6 | Same models on Ollama and QVAC, side by side | Runtime recorded in every row; QVAC numbers reproducible | Assessed ([report](assessments/qvac.md)) |
 | 7. Open source | When gate passes | Public repo, Apache-2.0 | Open-source checklist all ticked | Not started |
 
@@ -90,16 +92,43 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 
 **Gate:** M1; re-run reproduces.
 
-## Phase 4: First report (week 5)
+## Phase 4: First report (week 5), through DeepEval and Promptfoo
+
+We no longer build our own report engine. Results show up where teams already look.
 
 | Task | Est. | Done when |
 | --- | --- | --- |
-| `forge report` Markdown: stage-by-model table, false-heal rate up front, worst failures with evidence, reproducibility block | done | Golden-file test green |
-| PDF export (WeasyPrint or headless Chrome) | 2 h | PDF renders, no empty sections |
+| `forge.cases`: one scored case per discovery, spec and heal; parity with the old scoring | done | Parity test green |
+| DeepEval metrics (`DiscoveryCoverage`, `SpecExecutability`, `HealSuccess`, `BugCatch`) and a loader | done | Unit tests green; `deepeval test run targets/argus/evals/test_deepeval.py` |
+| Promptfoo provider and assertions, plus `targets/argus/evals/promptfooconfig.yaml` | done | Unit tests green with the fake bridge |
+| Run Promptfoo for real on the Mac Mini against the first live run's models | 1 h | Matrix screenshot in the results doc |
+| Remove `forge report` once both paths match the live-run numbers | 1 h | Old report code deleted |
 | Write the findings paragraph by hand (what a QA lead should conclude) | 1 h | Reviewed fresh |
-| README "Results" section with the reproduce command | 1 h | Copy-paste reproduces |
 
-**Gate:** M2; a report you'd put in the Argus README.
+**Gate:** M2; a Promptfoo matrix and DeepEval run you'd put in the Argus README.
+
+## Phase 3b: Evaluation rigor
+
+**Objective:** numbers a sceptical QA lead would trust. Details: [evaluation-rigor.md](design/evaluation-rigor.md).
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| `forge.stats`: Wilson interval, pass^k, any-fail over k, p95, worst group | done | Unit and property tests green |
+| Candidate set v1 written down with criteria; tags verified with `ollama pull` | 1 h | Table in evaluation-rigor.md marked verified |
+| `forge run --repeat k` with a `trial` index on every row | 2 h | pass^5 and p95 latency in DeepEval/Promptfoo output |
+| Scale shop-lite variants to ≥30 bug and ≥30 cosmetic cases (more variants × reference specs) | 3 h | Fixture self-test green |
+| Second demo app (form-heavy) | 3 h | Self-test green |
+| Router policy run: per-tier assignment and a cascade with escalation rate and cost per success | 2 h | One policy row next to single models |
+| "Insufficient evidence" label when cases are below the minimum | 0.5 h | Shown in assertions' reasons |
+
+**Gate:** every reported rate has a CI; tail measures shown; candidate set justified.
+
+## Phase 2b: Fresh fixtures (contamination guard)
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| Seeded generator for fixture surface (ids, labels, prices, copy) that keeps planted meanings | 4 h | Same answer key passes for 10 seeds |
+| Held-out seed set, never published | 0.5 h | Seeds stored outside the repo |
 
 ## Phase 5: Validate and decide (week 6)
 

@@ -3,7 +3,7 @@
 Read `docs/build-plan.md` and `docs/decisions.md` at the start of every session.
 
 ## What this is
-A local-first harness that scores small local models (via Ollama / LiteLLM) on real tasks and produces an audit-ready report. Core engine is generic; domain knowledge lives in plug-ins:
+SLM Forge tests the AI inside a product, not the product: is this small local model good enough for this step of an agent's job, scored by product outcomes. It is a plug-in for DeepEval and Promptfoo (`src/forge/integrations/`), not its own report engine; `forge report` is frozen. Read `docs/design/framework-integrations.md`, `docs/design/evaluation-rigor.md` and `docs/progress.md`. Core engine is generic; domain knowledge lives in plug-ins:
 - `targets/<app>/target.yaml`: an AI app under test. First target: Argus (github.com/Skopaq-AI/skopaq). We vary its LiteLLM model tiers (SKOPAQ_FAST_MODEL, SKOPAQ_MODEL, SKOPAQ_PREMIUM_MODEL) and score each stage (discover, generate, heal) on fixture apps with known answers.
 - `domains/<pack>/pack.yaml`: a document domain (BFSI later).
 
@@ -13,6 +13,8 @@ A local-first harness that scores small local models (via Ollama / LiteLLM) on r
 - Every stored result carries: model tag, prompt version, target/pack version, dataset hash, seed, machine, timestamp.
 - Headline Argus metric is the false-heal rate: a planted real bug must end as a failing test, never a "healed" pass.
 - Token budget: local models for every tested slot; at most one cloud reference run per experiment; set SKOPAQ_BUDGET_LIMIT.
+- Report rates with Wilson CIs and tail measures (pass^k, p95); below the minimum case count say "insufficient evidence".
+- Update `docs/progress.md` and `docs/learnings.md` in every PR that changes status or teaches something.
 - Small commits, tests with every change. A score may only change when a decision is logged in docs/decisions.md.
 - Design anything non-trivial in docs/design/ first and get it reviewed in a fresh context.
 
