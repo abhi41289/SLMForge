@@ -1,0 +1,208 @@
+"""Run every stage of a target for every model on every fixture, and store the results."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from forge.answer_key import AnswerKey, fixture_hash, load_answer_key
+from forge.bridge import BridgeClient, BridgeError, Usage
+from forge.fixture_server import FixtureServer
+from forge.metrics.specs import spec_problems
+from forge.store import RunStore, machine_info
+from forge.targets import Target
+
+Log = Callable[[str], None]
+
+
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+@dataclass
+class RunConfig:
+    target: Target
+    target_dir: Path
+    models: list[str]
+    fixtures: list[str]
+    stages: list[str]
+    store: RunStore
+    seed: int = 0
+    repo_root: Path = Path(".")
+
+
+class Runner:
+    def __init__(self, config: RunConfig, bridge: BridgeClient, log: Log = print) -> None:
+        self.c = config
+        self.bridge = bridge
+        self.log = log
+        self._done = config.store.done_keys()
+
+    # ------------------------------------------------------------------
+    def run(self) -> str:
+        t = self.c.target
+        keys = {name: self._key(name) for name in self.c.fixtures}
+        if not self.c.store.manifest_path.exists():
+            self.c.store.write_manifest(
+                {
+                    "started_at": _now(),
+                    "target": {"name": t.name, "version": t.version, "pin": t.pin.model_dump() if t.pin else None},
+                    "models": self.c.models,
+                    "stages": self.c.stages,
+                    "fixtures": {
+                        name: {"version": key.version, "hash": fixture_hash(self._fixture_dir(name))}
+                        for name, key in keys.items()
+                    },
+                    "budget_usd": t.budget_usd,
+                    "thresholds": t.thresholds,
+                    "seed": self.c.seed,
+                    "machine": machine_info(),
+                }
+            )
+        self.bridge.setup()
+        status = "complete"
+        try:
+            for model in self.c.models:
+                for name, key in keys.items():
+                    self._run_fixture(model, name, key)
+        except BudgetExceeded as exc:
+            status = f"stopped: {exc}"
+            self.log(status)
+        self.c.store.update_manifest(finished_at=_now(), status=status, spent_usd=round(self.bridge.spent_usd, 4))
+        return status
+
+    # ------------------------------------------------------------------
+    def _fixture_dir(self, name: str) -> Path:
+        return self.c.target_dir / "fixtures" / name
+
+    def _key(self, name: str) -> AnswerKey:
+        return load_answer_key(self._fixture_dir(name))
+
+    def _models_env(self, model: str) -> dict[str, str]:
+        return self.c.target.models_env(model)
+
+    def _run_fixture(self, model: str, name: str, key: AnswerKey) -> None:
+        stages = self.c.stages
+        if "discover" in stages or "generate" in stages:
+            if key.url:
+                self._discover_and_generate(model, name, key, key.url)
+            else:
+                with FixtureServer(self._fixture_dir(name)) as srv:
+                    self._discover_and_generate(model, name, key, srv.url(self.c.target.fixture_host))
+        if "heal" in stages and key.variants:
+            self._heal(model, name, key)
+
+    def _discover_and_generate(self, model: str, name: str, key: AnswerKey, url: str) -> None:
+        env = self._models_env(model)
+        disc = self._stored_detail(model, name, "discover", "flows")
+        if disc is None:
+            self.log(f"[{model}] {name}: discover {url}")
+            try:
+                resp, usage = self._call(
+                    {"op": "discover", "url": url, "models": env, "max_pages": self.c.target.max_pages}
+                )
+            except BridgeError as exc:
+                self._row(model, name, "discover", "flows", "error", {"error": str(exc)}, Usage())
+                return
+            disc = {"flows": resp.get("flows", []), "discovery": resp.get("discovery", resp)}
+            self._row(model, name, "discover", "flows", "ok", disc, usage)
+
+        if "generate" not in self.c.stages or self._is_done(model, name, "generate", "specs"):
+            return
+        self.log(f"[{model}] {name}: generate")
+        try:
+            gen, usage = self._call({"op": "generate", "discovery": disc.get("discovery"), "models": env})
+        except BridgeError as exc:
+            self._row(model, name, "generate", "specs", "error", {"error": str(exc)}, Usage())
+            return
+        specs: list[dict[str, Any]] = gen.get("specs", [])
+        self._row(model, name, "generate", "specs", "ok", {"count": len(specs)}, usage)
+        for i, spec in enumerate(specs):
+            case = f"spec-{i:03d}"
+            if self._is_done(model, name, "generate", case):
+                continue
+            problems = spec_problems(spec)
+            if problems:
+                self._row(model, name, "generate", case, "invalid", {"spec": spec, "problems": problems}, Usage())
+                continue
+            try:
+                res, usage = self._call({"op": "execute", "spec": spec, "models": env})
+                outcome = "passed" if res.get("status") == "passed" else "failed"
+                detail = {"spec": spec, "error": res.get("error")}
+            except BridgeError as exc:
+                outcome, detail, usage = "error", {"spec": spec, "error": str(exc)}, Usage()
+            self._row(model, name, "generate", case, outcome, detail, usage)
+
+    def _heal(self, model: str, name: str, key: AnswerKey) -> None:
+        env = self._models_env(model)
+        for variant in key.variants:
+            pending = [s for s in variant.affects if not self._is_done(model, name, "heal", f"{variant.id}/{s}")]
+            if not pending:
+                continue
+            with FixtureServer(self._fixture_dir(name), variant=variant.id) as srv:
+                base = srv.url(self.c.target.fixture_host)
+                for spec_id in pending:
+                    spec = key.spec(spec_id).render(base)
+                    self.log(f"[{model}] {name}: heal {variant.id}/{spec_id} ({variant.kind})")
+                    case = f"{variant.id}/{spec_id}"
+                    try:
+                        res, usage = self._call(
+                            {"op": "heal", "spec": spec, "models": env, "max_attempts": self.c.target.max_heal_attempts}
+                        )
+                        final = res.get("final_status", "failed")
+                        detail = {
+                            "kind": variant.kind,
+                            "variant": variant.id,
+                            "spec_id": spec_id,
+                            "initial_status": res.get("initial_status"),
+                            "attempts": res.get("attempts", []),
+                            "healed_spec": res.get("healed_spec"),
+                            "error": res.get("error"),
+                        }
+                    except BridgeError as exc:
+                        final, usage = "error", Usage()
+                        detail = {"kind": variant.kind, "variant": variant.id, "spec_id": spec_id, "error": str(exc)}
+                    self._row(model, name, "heal", case, final, detail, usage)
+
+    # ------------------------------------------------------------------
+    def _call(self, request: dict[str, Any]) -> tuple[dict[str, Any], Usage]:
+        if self.bridge.spent_usd >= self.c.target.budget_usd:
+            raise BudgetExceeded(f"budget ${self.c.target.budget_usd:.2f} reached")
+        return self.bridge.call(request)
+
+    def _stored_detail(self, model: str, fixture: str, stage: str, case: str) -> dict[str, Any] | None:
+        if not self._is_done(model, fixture, stage, case):
+            return None
+        for row in self.c.store.rows():
+            key = (row["model"], row["fixture"], row["stage"], row["case"])
+            if key == (model, fixture, stage, case) and row["outcome"] != "error":
+                detail: dict[str, Any] = row["detail"]
+                return detail
+        return None
+
+    def _is_done(self, model: str, fixture: str, stage: str, case: str) -> bool:
+        return (model, fixture, stage, case) in self._done
+
+    def _row(
+        self, model: str, fixture: str, stage: str, case: str, outcome: str, detail: dict[str, Any], usage: Usage
+    ) -> None:
+        self.c.store.append(
+            {
+                "model": model,
+                "fixture": fixture,
+                "stage": stage,
+                "case": case,
+                "outcome": outcome,
+                "detail": detail,
+                "usage": usage.as_dict(),
+                "at": _now(),
+            }
+        )
+        self._done.add((model, fixture, stage, case))
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")

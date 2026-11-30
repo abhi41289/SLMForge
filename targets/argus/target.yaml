@@ -1,14 +1,32 @@
-# Argus (Skopaq self-healing E2E engine): https://github.com/Skopaq-AI/skopaq
+# Argus (Skopaq self-healing E2E engine)
 name: argus
-version: 0.1.0
-start: docker compose up -d   # run from a pinned Argus checkout
+version: 0.2.0
+pin:
+  repo: https://github.com/Skopaq-AI/skopaq
+  commit: TBD   # Phase 0: record the exact commit you run against
+start: docker compose up -d   # from the pinned Argus checkout
+bridge:
+  # Copy the bridge into the running Argus container once, then call it per request.
+  setup:
+    - [docker, cp, targets/argus/bridge.py, "skopaq:/app/forge_bridge.py"]
+  command: [docker, exec, -i, skopaq, python, /app/forge_bridge.py]
+  timeout_s: 900
+fixture_host: host.docker.internal   # how the Argus container reaches the fixture server
 model_slots:
-  fast:    {env: SKOPAQ_FAST_MODEL,    candidates: ["ollama/<small-model>"]}
-  default: {env: SKOPAQ_MODEL,         candidates: ["ollama/<mid-model>"]}
-  premium: {env: SKOPAQ_PREMIUM_MODEL, candidates: ["ollama/<mid-model>"]}
+  fast:    {env: SKOPAQ_FAST_MODEL,    candidates: ["ollama/qwen2.5:7b", "ollama/llama3.1:8b"]}
+  default: {env: SKOPAQ_MODEL,         candidates: ["ollama/qwen2.5:7b", "ollama/llama3.1:8b"]}
+  premium: {env: SKOPAQ_PREMIUM_MODEL, candidates: ["ollama/qwen2.5:7b", "ollama/llama3.1:8b"]}
 stages:
-  - {name: discover, metrics: [flow_recall, flow_precision]}
-  - {name: generate, metrics: [valid_test_rate, assertion_coverage]}
-  - {name: heal,     metrics: [heal_success_rate, false_heal_rate]}
-fixtures: [todomvc]
+  - {name: discover, metrics: [flow_recall, critical_flow_recall, flow_precision]}
+  - {name: generate, metrics: [valid_spec_rate, healthy_pass_rate, flow_coverage]}
+  - {name: heal,     metrics: [heal_success_rate, false_heal_rate, correct_fail_rate]}
+fixtures: [shop-lite, todomvc]
+max_pages: 8
+max_heal_attempts: 3
 budget_usd: 2.0
+thresholds:   # provisional until agreed with QA leads
+  flow_recall: 0.75
+  critical_flow_recall: 1.0
+  healthy_pass_rate: 0.6
+  heal_success_rate: 0.66
+  false_heal_rate: 0.0   # maximum

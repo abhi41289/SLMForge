@@ -10,9 +10,9 @@ SLM Forge answers one question with evidence: *can this small local model do thi
 | --- | --- | --- | --- | --- |
 | 0. Set up | 30 Nov to 6 Dec | Repo, CI, rules, decisions | Both CI lanes green; TCS answer requested | In progress |
 | 1. Design | 7 to 13 Dec | `docs/design/eval-harness.md` reviewed | Reviewed design; schemas frozen at v1 | Drafted |
-| 2. Fixtures | 14 to 20 Dec | Fixture apps + answer keys + planted breaks | Every variant behaves as labelled (self-test) | Started |
-| 3. Harness core | 21 Dec to 3 Jan | `forge run` drives Argus per stage per model | 3 local + 1 cloud model run unattended; re-run same scores | Started |
-| 4. First report | 4 to 10 Jan | `forge report` Markdown + PDF | Report you'd put in the Argus README | Started |
+| 2. Fixtures | 14 to 20 Dec | Fixture apps + answer keys + planted breaks | Every variant behaves as labelled (self-test) | shop-lite + TodoMVC done |
+| 3. Harness core | 21 Dec to 3 Jan | `forge run` drives Argus per stage per model | 3 local + 1 cloud model run unattended; re-run same scores | Built; needs first live run |
+| 4. First report | 4 to 10 Jan | `forge report` Markdown + PDF | Report you'd put in the Argus README | Markdown done |
 | 5. Validate + decide | 11 to 17 Jan | Report shown to 5 people; go/change/stop | One "run it on mine", or a clear pivot | Not started |
 | 6. BFSI pack (optional) | 18 Jan onward | Document pack on public + synthetic docs | Same report quality as Argus | Not started |
 | 7. Open source | When gate passes | Public repo, Apache-2.0 | Open-source checklist all ticked | Not started |
@@ -59,7 +59,7 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 | --- | --- | --- |
 | `shop-lite` demo app (login, catalogue, cart, checkout) with answer key | done | `flows.yaml`, `specs.yaml`, `variants.yaml` |
 | Planted variants: 3 cosmetic breaks (should heal), 3 real bugs (must fail) | done | Listed in `variants.yaml` |
-| Fixture self-test: reference specs pass on `healthy`, fail on every variant, in a real browser | 2 h | `forge fixture selftest` green on Mac Mini |
+| Fixture self-test: reference specs pass on `healthy`, fail on every variant, in a real browser | done | `forge fixture selftest` green (cloud); re-run on Mac Mini |
 | Second demo app (form-heavy, e.g. a loan or claim application form) | 3 h | Same three files |
 | TodoMVC answer key (discover + generate only; no variants) | 1 h | `flows.yaml` |
 | Version answer keys (`answer_key_version`) and hash them into results | done | Hash appears in every result row |
@@ -74,7 +74,7 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 | --- | --- | --- |
 | Result store: JSONL per run + run manifest (models, Argus SHA, answer-key hash, machine, seed, time) | done | Unit tested |
 | Metrics: flow recall/precision, valid-spec rate, healthy-pass rate, assertion coverage, heal success, false-heal rate, latency, tokens, cost | done | Unit tested with known answers |
-| Argus bridge: runs inside the Argus container, sets model tiers, calls discover / plan / run_test / heal, prints JSON | done (untested on live Argus) | Contract test with fake bridge green |
+| Argus bridge: runs inside the Argus container, sets model tiers, calls discover / plan / run_test / heal, prints JSON | done | Integration test against real Argus code (canned LLM) green |
 | Fixture server with variant switching | done | Unit tested |
 | `forge run`: models × fixtures × stages, budget guard, resumable | done | Fake-bridge end-to-end test green |
 | First live run on Mac Mini with 1 local model | 2 h | Results file with real numbers |

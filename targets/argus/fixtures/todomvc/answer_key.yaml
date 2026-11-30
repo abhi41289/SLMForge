@@ -1,0 +1,13 @@
+fixture: todomvc
+version: 1
+description: Public TodoMVC React example. Discover and generate only (no planted variants).
+url: https://todomvc.com/examples/react/dist/
+flows:
+  - {id: add, name: Add a todo, critical: true, match: [[add, todo], [create, todo], [new, todo]]}
+  - {id: complete, name: Complete a todo, critical: true, match: [[complete], [toggle], [mark, done]]}
+  - {id: delete, name: Delete a todo, critical: false, match: [[delete], [remove], [destroy]]}
+  - {id: filter, name: Filter active and completed, critical: false, match: [[filter], [active, completed]]}
+  - {id: clear, name: Clear completed, critical: false, match: [[clear, completed]]}
+  - {id: edit, name: Edit a todo, critical: false, match: [[edit], [rename]]}
+specs: []
+variants: []

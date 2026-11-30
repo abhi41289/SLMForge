@@ -8,3 +8,6 @@
 | 2026-11-30 | Model runs in CI only on a self-hosted Mac Mini runner | Hosted macOS runners can't practically run Ollama |
 | 2026-11-30 | Consistency metric and `forge compare` deferred to Later | Protect the first report within 6 weeks |
 | pending | Open source vs private; licence | Phase 0 gate, after TCS contract check |
+| 2026-11-30 | Heal is scored with hand-written reference specs, not each model's own specs | Stage isolation: a weak generator must not hide a strong healer |
+| 2026-11-30 | Flow matching uses keyword sets in the answer key (deterministic) | No judge needed for v1; revisit with 20 hand labels |
+| 2026-11-30 | Finding: Argus's healer applies `update_assertion` fixes with no guard | Integration test shows a wrong cart total becomes a passing test when the model proposes it; this is the false heal the report leads with |
