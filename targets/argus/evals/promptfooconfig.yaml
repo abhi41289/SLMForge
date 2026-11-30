@@ -1,0 +1,40 @@
+# Which small model can run which Argus stage? One column per model, one row per fixture and stage.
+# Run from the repo root (Argus and Ollama running, see README):
+#   PROMPTFOO_PYTHON=.venv/bin/python PROMPTFOO_DISABLE_TELEMETRY=1 \
+#     npx promptfoo@0.126.0 eval -c targets/argus/evals/promptfooconfig.yaml --no-cache -j 1
+#   npx promptfoo@0.126.0 view
+description: SLM Forge x Argus (small local models)
+
+prompts:
+  - "{{stage}} on {{fixture}}"   # informational; the provider drives Argus through the bridge
+
+providers:
+  - id: file://targets/argus/evals/forge_provider.py
+    label: qwen2.5:3b
+    config: {target: targets/argus, model: ollama/qwen2.5:3b}
+  - id: file://targets/argus/evals/forge_provider.py
+    label: llama3.2:3b
+    config: {target: targets/argus, model: ollama/llama3.2:3b}
+
+tests:
+  - description: shop-lite discover
+    vars: {fixture: shop-lite, stage: discover}
+    assert:
+      - {type: python, value: "file://targets/argus/evals/forge_assert.py:discovery_coverage", metric: discovery_coverage}
+  - description: shop-lite generate
+    vars: {fixture: shop-lite, stage: generate}
+    assert:
+      - {type: python, value: "file://targets/argus/evals/forge_assert.py:spec_executability", metric: spec_executability}
+  - description: shop-lite heal
+    vars: {fixture: shop-lite, stage: heal}
+    assert:
+      - {type: python, value: "file://targets/argus/evals/forge_assert.py:false_heal_rate", metric: false_heal_rate}
+      - {type: python, value: "file://targets/argus/evals/forge_assert.py:heal_success", metric: heal_success}
+  - description: todomvc discover
+    vars: {fixture: todomvc, stage: discover}
+    assert:
+      - {type: python, value: "file://targets/argus/evals/forge_assert.py:discovery_coverage", metric: discovery_coverage}
+  - description: todomvc generate
+    vars: {fixture: todomvc, stage: generate}
+    assert:
+      - {type: python, value: "file://targets/argus/evals/forge_assert.py:spec_executability", metric: spec_executability}

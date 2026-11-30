@@ -1,5 +1,7 @@
 # Design: evaluation harness v1 (app targets)
 
+> Partly superseded (2026-11-30): the runner and report parts are replaced by framework integrations. See [framework-integrations.md](framework-integrations.md) and [evaluation-rigor.md](evaluation-rigor.md). Fixtures, bridge protocol, answer keys and metrics below still apply.
+
 Status: draft for Phase 1 review. Schemas below are `v1`.
 
 ## Question the harness answers
@@ -31,7 +33,7 @@ The runner starts the bridge command once per request, writes one JSON object to
 | `execute` | `spec`, `models` | `status: passed or failed`, `error` |
 | `heal` | `spec`, `models`, `max_attempts` | `final_status`, `attempts: [{fix, status}]`, `healed_spec` |
 
-`models` maps the target's env vars to model tags (e.g. `SKOPAQ_FAST_MODEL: ollama/qwen2.5:7b`). `TestSpec` is Argus's own shape: `{name, steps: [{action, target, value}], assertions: [{type, target, expected}]}`.
+`models` maps the target's env vars to model tags (e.g. `SKOPAQ_FAST_MODEL: ollama/qwen2.5:3b`). `TestSpec` is Argus's own shape: `{name, steps: [{action, target, value}], assertions: [{type, target, expected}]}`.
 
 A bridge failure (non-zero exit, bad JSON, timeout) is recorded as an `error` row and scored as a miss, never silently dropped.
 

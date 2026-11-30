@@ -2,7 +2,11 @@
 
 As of 30 Nov 2026. Owner: Abhishek. Repo stays **private** until the open-source checklist at the end passes.
 
-SLM Forge answers one question with evidence: *can this small local model do this job well enough?* The first job is running the stages of **Argus** (the Skopaq self-healing E2E engine). The second, if time and tokens allow, is BFSI document summarisation.
+**Direction:** SLM Forge tests **the AI inside a product, not the product**. It answers *is this model good enough for this step of an AI agent's job?*, scored by product outcomes: did the generated test run, did it catch the planted bug, did a heal hide a real bug. Argus (the Skopaq self-healing E2E engine) is the first agent under test. SLM Forge plugs into DeepEval and Promptfoo (and reuses RAGAS for documents) instead of building its own runner UI and reports. See [framework-integrations.md](design/framework-integrations.md), [evaluation-rigor.md](design/evaluation-rigor.md) and the live [progress tracker](progress.md).
+
+## Scope note (30 Nov)
+
+We stay with **small models only** (about 4B parameters or fewer) that fit an 8 GB Mac Mini, picked by written criteria rather than ad hoc ([evaluation-rigor.md](design/evaluation-rigor.md) §1). No 7B/8B comparison is planned. What we learn goes back to Argus as upstream fixes. Everything we learn is logged in [learnings.md](learnings.md).
 
 ## At a glance
 
@@ -11,10 +15,13 @@ SLM Forge answers one question with evidence: *can this small local model do thi
 | 0. Set up | 30 Nov to 6 Dec | Repo, CI, rules, decisions | Both CI lanes green; TCS answer requested | In progress |
 | 1. Design | 7 to 13 Dec | `docs/design/eval-harness.md` reviewed | Reviewed design; schemas frozen at v1 | Drafted |
 | 2. Fixtures | 14 to 20 Dec | Fixture apps + answer keys + planted breaks | Every variant behaves as labelled (self-test) | shop-lite + TodoMVC done |
-| 3. Harness core | 21 Dec to 3 Jan | `forge run` drives Argus per stage per model | 3 local + 1 cloud model run unattended; re-run same scores | Built; needs first live run |
-| 4. First report | 4 to 10 Jan | `forge report` Markdown + PDF | Report you'd put in the Argus README | Markdown done |
+| 3. Harness core | 21 Dec to 3 Jan | `forge run` drives Argus per stage per model | 3 local + 1 cloud model run unattended; re-run same scores | First live run done (3B models, PR #3) |
+| 2b. Fresh fixtures | With Phase 3b | Fixtures randomized from a seed (ids, labels, prices), held-out seeds | Same planted meaning, different surface each seed | Not started |
+| 3b. Rigor | 21 Dec to 3 Jan | Candidate set v1, `--repeat k`, pass^k, Wilson CIs, p95 latency | ≥30 bug + 30 cosmetic cases per model; tail measures in every report | Stats module done |
+| 4. First report | 4 to 10 Jan | Results in DeepEval and Promptfoo (no own report engine) | A Promptfoo matrix you'd put in the Argus README | Integrations done; `forge report` frozen |
 | 5. Validate + decide | 11 to 17 Jan | Report shown to 5 people; go/change/stop | One "run it on mine", or a clear pivot | Not started |
-| 6. BFSI pack (optional) | 18 Jan onward | Document pack on public + synthetic docs | Same report quality as Argus | Not started |
+| 6. BFSI pack (optional) | 18 Jan onward | Document pack: RAGAS faithfulness + our field and trap checks | Same report quality as Argus | Not started |
+| 6b. QVAC runner (optional) | With Phase 6 | Same models on Ollama and QVAC, side by side | Runtime recorded in every row; QVAC numbers reproducible | Assessed ([report](assessments/qvac.md)) |
 | 7. Open source | When gate passes | Public repo, Apache-2.0 | Open-source checklist all ticked | Not started |
 
 Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first report (end of Phase 4). **M3** public release (Phase 7).
@@ -46,7 +53,7 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 | --- | --- | --- |
 | Review `docs/design/eval-harness.md` (target schema, answer-key schema, result schema, metrics, report) | 2 h | Every open question answered |
 | Fresh-context review (Elephant-Goldfish): a reviewer with no history attacks the design | 1 h | Findings resolved or logged |
-| Decide model shortlist per tier from Mac Mini RAM | 1 h | 3 local candidates + 1 cloud reference in `forge.yaml` |
+| Decide model shortlist per tier from Mac Mini RAM | done | Small models only (≤4B, 8 GB Mac Mini): qwen2.5:3b, llama3.2:3b; 1 cloud reference |
 | Book the first 3 of 10 validation conversations (QA leads, test-automation people) | 1 h | 3 dates in calendar |
 
 **Gate:** design reviewed; schemas tagged `v1`; 3 conversations booked.
@@ -77,22 +84,51 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 | Argus bridge: runs inside the Argus container, sets model tiers, calls discover / plan / run_test / heal, prints JSON | done | Integration test against real Argus code (canned LLM) green |
 | Fixture server with variant switching | done | Unit tested |
 | `forge run`: models × fixtures × stages, budget guard, resumable | done | Fake-bridge end-to-end test green |
-| First live run on Mac Mini with 1 local model | 2 h | Results file with real numbers |
-| Full run: 3 local + 1 cloud reference | 3 h | M1 reached |
+| First live run on Mac Mini with 1 local model | done | `docs/results/2026-11-30-first-live-run.md` (PR #3) |
+| Fix the two Argus bugs found in the live run (upstream PR) | done | Patches ready; Argus PR needs push access |
+| Re-run both 3B models on the patched Argus pin | 1 h | Before/after table in the results doc |
+| Full run: up to 3 small local models (≤4B) + 1 cloud reference | 3 h | M1 reached |
 | Determinism check: re-run, compare scores | 1 h | Same scores, or noise documented |
 
 **Gate:** M1; re-run reproduces.
 
-## Phase 4: First report (week 5)
+## Phase 4: First report (week 5), through DeepEval and Promptfoo
+
+We no longer build our own report engine. Results show up where teams already look.
 
 | Task | Est. | Done when |
 | --- | --- | --- |
-| `forge report` Markdown: stage-by-model table, false-heal rate up front, worst failures with evidence, reproducibility block | done | Golden-file test green |
-| PDF export (WeasyPrint or headless Chrome) | 2 h | PDF renders, no empty sections |
+| `forge.cases`: one scored case per discovery, spec and heal; parity with the old scoring | done | Parity test green |
+| DeepEval metrics (`DiscoveryCoverage`, `SpecExecutability`, `HealSuccess`, `BugCatch`) and a loader | done | Unit tests green; `deepeval test run targets/argus/evals/test_deepeval.py` |
+| Promptfoo provider and assertions, plus `targets/argus/evals/promptfooconfig.yaml` | done | Unit tests green with the fake bridge |
+| Run Promptfoo for real on the Mac Mini against the first live run's models | 1 h | Matrix screenshot in the results doc |
+| Remove `forge report` once both paths match the live-run numbers | 1 h | Old report code deleted |
 | Write the findings paragraph by hand (what a QA lead should conclude) | 1 h | Reviewed fresh |
-| README "Results" section with the reproduce command | 1 h | Copy-paste reproduces |
 
-**Gate:** M2; a report you'd put in the Argus README.
+**Gate:** M2; a Promptfoo matrix and DeepEval run you'd put in the Argus README.
+
+## Phase 3b: Evaluation rigor
+
+**Objective:** numbers a sceptical QA lead would trust. Details: [evaluation-rigor.md](design/evaluation-rigor.md).
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| `forge.stats`: Wilson interval, pass^k, any-fail over k, p95, worst group | done | Unit and property tests green |
+| Candidate set v1 written down with criteria; tags verified with `ollama pull` | 1 h | Table in evaluation-rigor.md marked verified |
+| `forge run --repeat k` with a `trial` index on every row | 2 h | pass^5 and p95 latency in DeepEval/Promptfoo output |
+| Scale shop-lite variants to ≥30 bug and ≥30 cosmetic cases (more variants × reference specs) | 3 h | Fixture self-test green |
+| Second demo app (form-heavy) | 3 h | Self-test green |
+| Router policy run: per-tier assignment and a cascade with escalation rate and cost per success | 2 h | One policy row next to single models |
+| "Insufficient evidence" label when cases are below the minimum | 0.5 h | Shown in assertions' reasons |
+
+**Gate:** every reported rate has a CI; tail measures shown; candidate set justified.
+
+## Phase 2b: Fresh fixtures (contamination guard)
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| Seeded generator for fixture surface (ids, labels, prices, copy) that keeps planted meanings | 4 h | Same answer key passes for 10 seeds |
+| Held-out seed set, never published | 0.5 h | Seeds stored outside the repo |
 
 ## Phase 5: Validate and decide (week 6)
 
@@ -107,6 +143,21 @@ Milestones: **M1** first unattended Argus run (end of Phase 3). **M2** first rep
 ## Phase 6: BFSI pack (optional, if tokens allow)
 
 Follows the document-pack design in the full plan: models return fields as JSON, 50 documents (at least 15 real public ones), traps in about 30%, judge-agreement check on 20 hand labels. Reuses the run, store and report engine.
+
+## Phase 6b: QVAC runner (optional)
+
+**Objective:** run document-pack models on Tether's QVAC SDK as well as Ollama, so a report can show whether a score comes from the model or the runtime. Background: [QVAC assessment](assessments/qvac.md). Design: [runners note](design/runners.md).
+
+| Task | Est. | Done when |
+| --- | --- | --- |
+| Runtime plug-in interface in core (`complete` with schema, seed, temperature, stats) | 2 h | Ollama runtime passes the existing tests through it |
+| `runtimes/qvac/bridge.mjs` on `@qvac/sdk` pinned to 0.25.0, with `fallbackSrc` always set | 3 h | Contract test with a tiny GGUF green |
+| Pre-warm `~/.qvac` on the Mac Mini; report cold load apart from latency | 1 h | Cold and warm numbers in separate report rows |
+| Re-run the invoice case from the assessment as a golden-set item in both runtimes | 1 h | Same 10-trial table produced by `forge run` |
+| Security gate: `npm audit` clean or zod advisory (GHSA-mrhx-c7xc-m3w5) logged as accepted | 0.5 h | Entry in `docs/decisions.md` |
+| Send the feedback list from the assessment to Tether if they respond to the application | 0.5 h | Sent, date logged |
+
+**Gate:** the same model scored on both runtimes, with runtime and version in every row.
 
 ## Phase 7: Open source
 

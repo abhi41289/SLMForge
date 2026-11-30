@@ -11,3 +11,13 @@
 | 2026-11-30 | Heal is scored with hand-written reference specs, not each model's own specs | Stage isolation: a weak generator must not hide a strong healer |
 | 2026-11-30 | Flow matching uses keyword sets in the answer key (deterministic) | No judge needed for v1; revisit with 20 hand labels |
 | 2026-11-30 | Finding: Argus's healer applies `update_assertion` fixes with no guard | Integration test shows a wrong cart total becomes a passing test when the model proposes it; this is the false heal the report leads with |
+| 2026-11-30 | QVAC SDK (Tether) assessed: adopt for evaluation work, not production yet | Fast warm path and reliable JSON-schema output; but 12-min silent P2P failure, zod advisory, unstable 0.x API. See docs/assessments/qvac.md |
+| 2026-11-30 | QVAC becomes an optional second runtime for domain packs (Phase 6b), pinned with `fallbackSrc` always set | Lets reports separate model quality from runtime; avoids the registry timeout in CI |
+| 2026-11-30 | Small models only (≤4B, fits 8 GB); no 7B/8B comparison | The Mac Mini has 8 GB; the interesting question is what small models can do once Argus is robust to them |
+| 2026-11-30 | Argus bugs found by Forge are fixed upstream in Argus, not worked around in Forge scoring | Scores must reflect Argus as shipped at the pinned commit; re-run after each upstream fix |
+| 2026-11-30 | Keep a running learnings log in `docs/learnings.md` | One place for what we learned and why plans changed |
+| 2026-11-30 | SLM Forge tests the AI inside a product (is this model good enough for this agent step?), scored by product outcomes | Makes the direction explicit; separates us from product testing and from text-quality evals |
+| 2026-11-30 | Be a plug-in: DeepEval primary, Promptfoo for model matrices, RAGAS reused for documents; freeze `forge report`, remove after parity | Don't rebuild runners, dashboards and gating that already exist |
+| 2026-11-30 | Rankings need ≥30 bug + ≥30 cosmetic cases per model, k=5 repeats, Wilson CIs, pass^k and p95; below that, report "insufficient evidence" | Credibility; averages from 12 cases can't rank models |
+| 2026-11-30 | Models chosen from a written candidate set with criteria, anchors kept each run; leaderboards only shortlist | Avoid ad-hoc picks and strawman conclusions |
+| 2026-11-30 | Keep a progress tracker (`docs/progress.md`) and re-score the self-assessment after each phase | Honest, visible trend |
