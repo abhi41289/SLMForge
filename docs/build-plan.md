@@ -2,8 +2,12 @@
 
 Full plan: https://claude.ai/artifact/4qgPv43bSNHLfA5qoCxnQv (the living document; this file is the repo copy of the essentials).
 
+## Direction
+SLM Forge tests **the AI inside a product, not the product**. It answers "is this model good enough for this step of an AI agent's job?", scored by product outcomes: did the generated test run, did it catch the planted bug, did a heal hide a real bug. It is a **plug-in** for DeepEval and Promptfoo (RAGAS reused for documents), not another eval framework. See `docs/design/framework-integrations.md` and `docs/design/evaluation-rigor.md`.
+
 ## Goal of v1
-A CLI that runs 3 local models (plus 1 cloud reference) through Argus's stages on fixture apps with known answers, and produces a one-page report: "Which local model can run which Argus stage."
+Run a justified set of small local models (≤4B) through Argus's stages on fixture apps with known answers, with enough cases and repeats to report confidence intervals and tail measures (pass^k, p95), and show the result as a DeepEval run and a Promptfoo model matrix: "Which small model can run which Argus stage, how reliably."
+
 
 ## Argus evaluation
 | Stage | Metric | Scored against |
@@ -21,7 +25,8 @@ Fixtures: TodoMVC, 2 small demo apps we write (each with planted cosmetic breaks
 - **Phase 1 (week 1):** `docs/design/eval-harness.md`: target schema, result schema, metrics, report layout; fresh-context review. Gate: reviewed design.
 - **Phase 2 (week 2):** fixture apps, answer keys, planted breaks and bugs; `targets/argus/target.yaml`. Gate: versioned answer keys.
 - **Phase 3 (weeks 3 to 4):** target runner starts Argus in Docker with a model per tier, calls discover/generate/heal, stores results. Gate: 3 local + 1 cloud run unattended; re-run gives same scores.
-- **Phase 4 (week 5):** `forge report` PDF: stage-by-model table, false-heal rate, 5 worst failures with traces, reproducibility block. Gate: report fit for the Argus README.
+- **Phase 3b:** evaluation rigor: candidate set v1, repeats, pass^k, CIs, p95. **Phase 2b:** seeded fixtures against contamination.
+- **Phase 4 (week 5):** results through DeepEval and Promptfoo; `forge report` removed after parity. Gate: a matrix fit for the Argus README.
 - **Phase 5 (week 6):** show it, publish if cleared, decide go/change/stop.
 - **Then, if tokens allow:** BFSI document pack (JSON field extraction, synthetic + public documents, judge-agreement check).
 

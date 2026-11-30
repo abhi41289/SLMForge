@@ -4,6 +4,31 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ---
 
+## 2026-11-30: Score the tail, and prove the numbers can be trusted
+
+**What changed.** We wrote down how we pick models, why each metric is credible and how we score the tail ([evaluation-rigor.md](design/evaluation-rigor.md)). We added `forge.stats` (Wilson intervals, pass^k, p95) and an honest self-assessment: **4.6/10** ([self-assessment](assessments/slm-forge-self-assessment.md)).
+
+**Learnings.**
+- **Our first-run numbers can't rank models.** 0 false heals in 12 cases still allows a true false-heal rate above 20% at 95% confidence. Report bug findings now and rankings later.
+- **Averages hide what breaks CI.** A model that false-heals 1 run in 20 hides a real bug about monthly in a daily pipeline. pass^k (success in all k repeats), any-false-heal-over-k and p95 latency are the measures that matter.
+- **Planted bugs are mutants.** The false-heal rate is mutation testing applied to a self-healing engine. That framing makes the metric easy to explain to QA leads and gives a recipe for more bug kinds.
+- **Picking models ad hoc is a pitfall.** Two models that happened to fit 8 GB is not a fair test of small models. A written candidate set (Qwen3, Gemma 3, Phi-4-mini, a coder model, a 1.7B floor, plus anchors) is chosen by criteria, and leaderboards only shortlist.
+- **The answer may be a policy, not a model.** Argus has three tiers, so a cascade (small model first, escalate on a failed cheap check) can be scored by escalation rate and cost per success.
+- **Public fixtures will leak into training data.** Seeded fixture surfaces and held-out seeds keep scores honest once the repo is public.
+
+## 2026-11-30: Be a plug-in, not another eval framework
+
+**Decision.** SLM Forge becomes a plug-in for DeepEval (primary) and Promptfoo (model matrix), and reuses RAGAS for document faithfulness. Our own report engine is frozen and will be removed once the integrations match its numbers ([framework-integrations.md](design/framework-integrations.md)).
+
+**Direction made explicit.** SLM Forge tests **the AI inside a product, not the product**. Its question is "is this model good enough for this step of an agent's job?", scored by product outcomes. The fixture apps are the exam paper, and Argus is the first agent under test.
+
+**Learnings.**
+- **We were rebuilding commodity parts.** Runners, thresholds, CI gating, dashboards and model matrices already exist. Our value is the exam paper (fixtures with planted breaks), the bridges and the outcome metrics.
+- **A shared scored case keeps frameworks honest.** Both integrations read the same `EvalCase` scores, and a parity test proves they equal the old scoring. A number never changes because of which tool shows it.
+- **No judge means fully local.** Our metrics read stored outcomes, so DeepEval never calls a model, and telemetry can be switched off.
+
+**How it scales.** More agents (targets), more exam papers (fixtures) and more framework integrations. Not a bigger UI.
+
 ## 2026-11-30: Argus fixes go upstream
 
 **What we did.** We wrote fixes for the two Argus bugs that the first live run found. They are on the `fix/small-model-robustness` branch of Skopaq-AI/skopaq, with patches in the project files under `argus-fixes/`. All 208 Argus tests pass, and the new tests fail without the fix.
