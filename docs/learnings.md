@@ -4,6 +4,17 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ---
 
+## 2026-12-01: Count cases per model, and write tasks an agent can finish
+
+**What changed.** The roadmap now has a task ID, files, acceptance criteria and tests for every build step, a metric rationale section, a dependency graph and an optional phase for heavier models on rented or hosted compute ([roadmap.md](roadmap.md)). [progress.md](progress.md) tracks the same IDs.
+
+**Learnings.**
+- **Our evidence was thinner than we said.** The first run's "12 heal cases" was pooled over 2 models and both kinds. Per model it was 3 bug cases and 3 cosmetic cases. With 0 false heals in 3 bug cases, the 95% Wilson upper bound on the true false-heal rate is 56%, not 24%. Always count cases per model and per kind.
+- **Repeats are not cases.** k repeats measure reliability (pass^k); they don't shrink the confidence interval on a rate, because the same case run 5 times is not 5 independent cases. Seeds change the surface but keep the same planted bug, so we don't count them as new cases either (proposed in [decisions.md](decisions.md)). Reaching 30 + 30 distinct cases needs about 3 fixture apps: shop-lite (12 + 12), loan-form (12 + 12) and admin-table (6 + 6).
+- **The critical path runs through two manual steps.** Landing the Argus fixes upstream and registering the Mac runner block M1. Everything else can be built in parallel by an agent against the fake bridge.
+- **Docs drift fast.** The old roadmap still said "Argus SHA TBD" although `target.yaml` already pinned `03427e2`, and several done items pointed to "This PR". Task IDs that appear in both the roadmap and the tracker make drift easier to spot.
+- **Per-tier policies need a code change.** `Target.models_env` puts one model in every Argus slot, so router and per-tier experiments need P3-6 first.
+
 ## 2026-11-30: Stacked PRs merge into their base, not main
 
 Merging PRs #2, #4 and #5 put their work into the branch each one was stacked on, not into `main`. A follow-up PR brought it all in. **Learning:** open PRs against `main` by default. If you do stack them, retarget each PR to `main` as soon as the one below it merges.

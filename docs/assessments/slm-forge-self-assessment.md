@@ -41,3 +41,4 @@ Doing these four (about 10 hours) should take SLM Forge to roughly 6.5/10: credi
 | Date | Overall | Note |
 | --- | --- | --- |
 | 2026-11-30 | 4.6 | First self-assessment, after the first live run and the plug-in refactor |
+| 2026-12-01 | 4.6 (unchanged) | Correction: the "12 heal cases" were pooled over 2 models. Per model there were 3 bug and 3 cosmetic cases, so 0 false heals in 3 bug cases allows a true rate up to 56% (Wilson 95%). Statistical power stays at 2. |
