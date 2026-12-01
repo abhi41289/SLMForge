@@ -1,4 +1,8 @@
-"""Results on disk: results/<run_id>/manifest.json and rows.jsonl."""
+"""Results on disk: results/<run_id>/manifest.json and rows.jsonl.
+
+Rows and manifests are validated against ``forge.schema`` (v1) on write.
+Legacy v0 rows (no ``schema_version``) still load via ``normalize_row``.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import forge
+from forge.schema import normalize_manifest, normalize_row, validate_manifest, validate_row
 
 
 def new_run_id() -> str:
@@ -54,30 +59,35 @@ class RunStore:
 
     def write_manifest(self, manifest: dict[str, Any]) -> None:
         self.dir.mkdir(parents=True, exist_ok=True)
-        manifest = {"run_id": self.run_id, "forge_version": forge.__version__, **manifest}
-        self.manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+        data = {"run_id": self.run_id, "forge_version": forge.__version__, **manifest}
+        validated = validate_manifest(data)
+        self.manifest_path.write_text(json.dumps(validated, indent=2, ensure_ascii=False) + "\n")
 
     def update_manifest(self, **fields: Any) -> None:
         manifest = self.read_manifest()
         manifest.update(fields)
-        self.manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+        self.write_manifest(manifest)
 
     def read_manifest(self) -> dict[str, Any]:
         data: dict[str, Any] = json.loads(self.manifest_path.read_text())
-        return data
+        return normalize_manifest(data)
 
     def append(self, row: dict[str, Any]) -> None:
         self.dir.mkdir(parents=True, exist_ok=True)
+        validated = validate_row(row)
         with self.rows_path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            fh.write(json.dumps(validated, ensure_ascii=False) + "\n")
 
     def rows(self) -> list[dict[str, Any]]:
         if not self.rows_path.exists():
             return []
-        return [json.loads(line) for line in self.rows_path.read_text().splitlines() if line.strip()]
+        return [normalize_row(json.loads(line)) for line in self.rows_path.read_text().splitlines() if line.strip()]
 
     def done_keys(self) -> set[tuple[str, str, str, str]]:
-        """Keys of rows already written, so an interrupted run can resume. Errors are retried."""
+        """Keys of rows already written, so an interrupted run can resume. Errors are retried.
+
+        Trial is ignored until ``--repeat k`` (P3b-1); every row today is trial 0.
+        """
         return {(r["model"], r["fixture"], r["stage"], r["case"]) for r in self.rows() if r["outcome"] != "error"}
 
     @staticmethod

@@ -51,6 +51,7 @@ class Runner:
                     "started_at": _now(),
                     "target": {"name": t.name, "version": t.version, "pin": t.pin.model_dump() if t.pin else None},
                     "models": self.c.models,
+                    "models_meta": {},
                     "stages": self.c.stages,
                     "fixtures": {
                         name: {"version": key.version, "hash": fixture_hash(self._fixture_dir(name))}
@@ -60,6 +61,8 @@ class Runner:
                     "thresholds": t.thresholds,
                     "seed": self.c.seed,
                     "machine": machine_info(),
+                    "runtime": {"name": "ollama", "version": None},
+                    "prompt_version": t.pin.commit if t.pin else None,
                 }
             )
         self.bridge.setup()
@@ -187,7 +190,15 @@ class Runner:
         return (model, fixture, stage, case) in self._done
 
     def _row(
-        self, model: str, fixture: str, stage: str, case: str, outcome: str, detail: dict[str, Any], usage: Usage
+        self,
+        model: str,
+        fixture: str,
+        stage: str,
+        case: str,
+        outcome: str,
+        detail: dict[str, Any],
+        usage: Usage,
+        trial: int = 0,
     ) -> None:
         self.c.store.append(
             {
@@ -199,6 +210,7 @@ class Runner:
                 "detail": detail,
                 "usage": usage.as_dict(),
                 "at": _now(),
+                "trial": trial,
             }
         )
         self._done.add((model, fixture, stage, case))

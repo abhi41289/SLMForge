@@ -153,7 +153,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | ID | Task | Est. | Status |
 | --- | --- | --- | --- |
 | P1-1 | `eval-harness.md`, `framework-integrations.md`, `evaluation-rigor.md`, `runners.md` written | done | done |
-| P1-2 | Result row and manifest schema v1 | 2 h | todo |
+| P1-2 | Result row and manifest schema v1 | 2 h | done |
 | P1-3 | Fresh-context review of the design docs | 1 h | todo |
 | P1-4 | Close the Promptfoo granularity question | 0.5 h | todo |
 | P1-5 | **[you]** Book the first 3 of 10 validation conversations | 1 h | todo |

@@ -75,9 +75,22 @@ A model **passes** a stage when it clears the thresholds in `target.yaml` (provi
 
 ## Results (v1)
 
-`results/<run_id>/manifest.json`: run id, started/finished, target name + version, target pin (e.g. Argus commit), models, fixtures with answer-key hashes, machine (OS, CPU, RAM), forge version, seed.
+Defined in `src/forge/schema.py` (`ResultRow`, `RunManifest`). `RunStore.append` and `write_manifest` validate before writing. Rows from the first live run (no `schema_version`) still load as v0 with `trial=0`.
 
-`results/<run_id>/rows.jsonl`: one row per (model, fixture, stage, case): `{model, fixture, stage, case, outcome, detail, usage}`.
+`results/<run_id>/manifest.json`: run id, started/finished, target name + version, target pin (e.g. Argus commit), models, fixtures with answer-key hashes, machine (OS, CPU, RAM), forge version, seed, plus:
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | `1` for current writes |
+| `models_meta` | `{tag: {quant, context_length, temperature, digest}}` (filled by P3-5) |
+| `runtime` | `{name, version}` (default `ollama`) |
+| `prompt_version` | for Argus, the pinned commit SHA |
+
+`results/<run_id>/rows.jsonl`: one row per (model, fixture, stage, case[, trial]):
+
+`{schema_version, model, fixture, stage, case, trial, outcome, detail, usage, at}`
+
+`outcome` is one of `ok | passed | failed | invalid | error`. `trial` defaults to `0` until `--repeat k` (P3b-1).
 
 ## Report
 
