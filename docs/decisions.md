@@ -21,3 +21,6 @@
 | 2026-11-30 | Rankings need ≥30 bug + ≥30 cosmetic cases per model, k=5 repeats, Wilson CIs, pass^k and p95; below that, report "insufficient evidence" | Credibility; averages from 12 cases can't rank models |
 | 2026-11-30 | Models chosen from a written candidate set with criteria, anchors kept each run; leaderboards only shortlist | Avoid ad-hoc picks and strawman conclusions |
 | 2026-11-30 | Keep a progress tracker (`docs/progress.md`) and re-score the self-assessment after each phase | Honest, visible trend |
+| 2026-12-01 | Roadmap tasks carry IDs (`P3b-1`) used in progress.md, branch names and PR titles | Cursor and Claude Code can pick the next unblocked task without context |
+| proposed | Minimum evidence counts distinct (fixture, variant, spec) heal cases per model; repeats and seeds don't add cases | Repeats measure reliability, not sample size; seeds keep the same planted bug. Confirm in P3b-4 |
+| proposed | Heavier models (7B to 14B) only as an optional reference anchor on rented or hosted compute (Phase 8), labelled "reference" and never compared on latency across hardware | Gives small-model results a ceiling without reversing "small models only". Needs a decision row with option and budget before any run |

@@ -1,44 +1,156 @@
 # Progress tracker
 
-Updated: 2026-11-30. Newest first. Update this file in every PR that changes the status of the work. The phase plan is in [roadmap.md](roadmap.md), the reasoning is in [learnings.md](learnings.md), and the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
+Updated: 2026-12-01. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
 
-## Current state
-- **Self-assessment:** 4.6 / 10. Direction and metrics are strong. Evidence is too thin to rank models yet.
-- **Direction:** test the AI inside the product, scored by product outcomes. SLM Forge is a plug-in for DeepEval and Promptfoo (RAGAS reused for documents).
-- **Models:** small only (≤4B, 8 GB Mac Mini). Candidate set v1 is written down; tags not yet verified.
-- **Next up:** `--repeat k` and pass^k, scaling to 30+30 heal cases, then a candidate-set run on the patched Argus.
+Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = needs Abhishek. **[Mac]** = needs the Mac Mini with Ollama.
 
-## Done
+## Current state (1 Dec 2026)
+- **Self-assessment:** 4.6 / 10. Direction and metrics are strong; evidence is too thin to rank models. Target ≥6.5 at M2.
+- **Milestone:** M0 done. Working towards **M1** (trustworthy unattended run on the patched Argus pin).
+- **Code:** collector (`forge run`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations, `forge.stats`. 43 unit tests pass (2 skipped, 2 integration deselected); coverage gate 80%.
+- **CI:** hosted lane green (lint, types, unit 3.11/3.12, target validate, fixture self-test). Mac lane not registered yet.
+- **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 12 heal cases, 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed).
+- **PRs:** #1 to #8 all merged. No open PRs before this one.
+
+## Needs you (blocking the critical path)
+| ID | What | Unblocks |
+| --- | --- | --- |
+| P3-4 | Apply `argus-fixes/0001` and `0002` to Skopaq-AI/skopaq and merge, or connect a GitHub account with push access there | P3-7 re-pin, P3-8 patched re-run, M1 |
+| P0-5 | Register the Mac Mini as a self-hosted runner (`self-hosted, macOS, ollama`), set `MAC_RUNNER=on` | Mac CI lane, P4-6 eval workflow |
+| P0-6 | Ask TCS in writing about the open-source side project | Phase 7 only |
+| P0-4 | Branch protection on `main` | Safer agent work |
+
+## Milestones
+| ID | Milestone | Target | Status |
+| --- | --- | --- | --- |
+| M0 | Foundation | 30 Nov | done |
+| M1 | Trustworthy unattended run on patched Argus | 13 Dec | in progress (blocked on P3-4) |
+| M2 | Credible ranking (4 models × k=5 × 30 + 30 cases, CIs, tails) | 3 Jan | todo |
+| M3 | First report in DeepEval and Promptfoo; `forge report` removed | 10 Jan | todo |
+| M4 | Go / change / stop after 5 conversations | 17 Jan | todo |
+| M5 | Public release | after M4 | todo |
+| M6 | BFSI pack (optional) | after M4 | todo |
+
+## Task board
+
+### Phase 0: Set up
+| ID | Task | Status | Where |
+| --- | --- | --- | --- |
+| P0-1 | Repo, scaffold, CLAUDE.md, Cursor rules | done | `main` |
+| P0-2 | Hosted CI (lint, mypy, unit + coverage 3.11/3.12, validate, self-test) | done | PR #8 |
+| P0-3 | Argus pinned (`03427e2`) | done | `targets/argus/target.yaml` |
+| P0-4 | **[you]** Branch protection | todo | |
+| P0-5 | **[you] [Mac]** Self-hosted runner | todo | |
+| P0-6 | **[you]** TCS contract check | todo | |
+| P0-7 | `LICENSES.md` | todo | |
+
+### Phase 1: Design
+| ID | Task | Status | Where |
+| --- | --- | --- | --- |
+| P1-1 | Design docs (harness, integrations, rigor, runners) | done | `docs/design/` |
+| P1-2 | Result row and manifest schema v1 | todo | |
+| P1-3 | Fresh-context review | todo | |
+| P1-4 | Promptfoo granularity decision | todo | |
+| P1-5 | **[you]** Book 3 validation conversations | todo | |
+
+### Phase 2: Fixtures
+| ID | Task | Status | Where |
+| --- | --- | --- | --- |
+| P2-1 | shop-lite, 3 + 3 variants, self-test | done | PR #1 |
+| P2-2 | TodoMVC answer key | done | PR #1 |
+| P2-3 | Answer keys versioned and hashed | done | PR #1 |
+| P2-4 | Planted-bug taxonomy | todo | |
+| P2-5 | shop-lite to 12 + 12 | todo | |
+| P2-6 | loan-form app, 12 + 12 | todo | |
+| P2-7 | Discovery behind login | todo | |
+| P2-8 | `title_contains` assertion | todo | |
+| P2-9 | admin-table app, 6 + 6 | todo | |
+
+### Phase 2b: Seeded fixtures
+| ID | Task | Status |
+| --- | --- | --- |
+| P2b-1 | Design note | todo |
+| P2b-2 | Renderer, `forge fixture render --seed` | todo |
+| P2b-3 | Self-test over 10 seeds in CI | todo |
+| P2b-4 | **[you]** Held-out seeds | todo |
+
+### Phase 3: Harness core and patched Argus
+| ID | Task | Status | Where |
+| --- | --- | --- | --- |
+| P3-1 | Store, metrics, bridge, fixture server, `forge run` | done | PR #1 |
+| P3-2 | First live run, 2 × 3B, $0 | done | PR #3, [results](results/2026-11-30-first-live-run.md) |
+| P3-3 | Argus fixes written (208 Argus tests pass) | done | project files `argus-fixes/` |
+| P3-4 | **[you]** Land Argus fixes upstream | blocked: no push access to Skopaq-AI/skopaq from this session | |
+| P3-5 | Quant, context, temperature, digest per model | todo | |
+| P3-6 | Per-tier model assignment | todo | |
+| P3-7 | Re-pin Argus to the fixed commit | todo (needs P3-4) | |
+| P3-8 | **[Mac]** Re-run anchors on patched pin | todo (needs P3-7, P0-5 or manual run) | |
+| P3-9 | **[Mac]** Determinism check | todo | |
+| P3-10 | `error_rate` metric | todo | |
+| P3-11 | Argus healer-guard proposal text | todo | |
+| P3-12 | **[Mac]** One cloud reference run | todo | |
+
+### Phase 3b: Evaluation rigor
+| ID | Task | Status | Where |
+| --- | --- | --- | --- |
+| P3b-0 | `forge.stats` | done | PR #5 |
+| P3b-1 | `--repeat k` with trial index | todo | |
+| P3b-2 | Aggregates module | todo | |
+| P3b-3 | Aggregates in DeepEval and Promptfoo | todo | |
+| P3b-4 | Minimum evidence rule | todo | |
+| P3b-5 | Case-count check | todo | |
+| P3b-6 | **[Mac]** Verify candidate set v1 | todo | |
+| P3b-7 | **[Mac]** Candidate-set run | todo | |
+| P3b-8 | Router and cascade policies | todo | |
+| P3b-9 | Stage time budgets | todo | |
+| P3b-10 | "Qualifies" verdict | todo | |
+
+### Phase 4: First report
+| ID | Task | Status | Where |
+| --- | --- | --- | --- |
+| P4-1 | Cases, DeepEval metrics, Promptfoo provider, parity test | done | PR #5 |
+| P4-2 | Parity on real rows | todo | |
+| P4-3 | **[Mac]** Real Promptfoo run | todo | |
+| P4-4 | **[Mac]** Real DeepEval run | todo | |
+| P4-5 | Remove `forge report` | todo | |
+| P4-6 | Mac eval workflow | todo | |
+| P4-7 | Findings write-up | todo | |
+
+### Phase 5 to 8
+| Phase | Status |
+| --- | --- |
+| 5. Validate and decide (P5-1..4) | todo |
+| 6. BFSI pack (P6-1..6), optional | todo |
+| 6b. QVAC runtime (P6b-1..5), optional | assessed only ([report](assessments/qvac.md)) |
+| 7. Open source (P7-1..8) | todo |
+| 8. Heavier models on external compute (P8-1..5), optional | todo; needs a decision first |
+
+## Next up for an agent (no blockers)
+In this order; each is one PR:
+1. **P1-2** result schema v1 (unblocks P3-5 and P3b-1).
+2. **P3b-1** `--repeat k`, then **P3-10** `error_rate`, then **P3b-2** aggregates.
+3. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
+4. **P2-6** loan-form app, **P2-9** admin-table app.
+5. **P3b-3**, **P3b-4**, **P3b-5**, **P3b-9**, **P3b-10**.
+6. **P3-5**, **P3-6**, **P0-7**, **P2-8**, **P4-2**.
+
+## Done log
 | Date | What | Where |
 | --- | --- | --- |
-| 30 Nov | README rewritten for public: CI job table, requirements, scope/limits, docs index | This PR |
-| 30 Nov | Hosted CI upgraded: lint+format, mypy, unit+coverage on 3.11/3.12, `forge target validate`, Playwright fixture selftest; ollama smoke stays Mac-only | This PR |
+| 1 Dec | Roadmap rewritten with task IDs, acceptance criteria, metric rationale, dependency graph, risks and an optional heavier-models phase; progress tracker restructured | This PR |
+| 30 Nov | README rewritten for public: CI job table, requirements, scope and limits | PR #8 |
+| 30 Nov | Hosted CI upgraded: lint + format, mypy, unit + coverage on 3.11/3.12, target validate, Playwright fixture self-test | PR #8 |
 | 30 Nov | Missing `docs/assessments/qvac.md` added | PR #7 |
-| 30 Nov | PRs #1 to #5 merged; stacked work (QVAC, learnings, plug-ins) brought into `main` | PR #6 |
-| 30 Nov | Plug-in refactor: `forge.cases`, DeepEval metrics, Promptfoo provider and assertions, parity test | This PR |
-| 30 Nov | Evaluation rigor plan (model selection, credibility, p95/pass^k) and `forge.stats` | This PR, [evaluation-rigor.md](design/evaluation-rigor.md) |
-| 30 Nov | Honest self-assessment, 4.6/10, with fixes | This PR |
+| 30 Nov | Stacked PRs #2, #4, #5 brought into `main` | PR #6 |
+| 30 Nov | Plug-in refactor: `forge.cases`, DeepEval metrics, Promptfoo provider and assertions, parity test | PR #5 |
+| 30 Nov | Evaluation rigor plan and `forge.stats`; self-assessment 4.6/10 | PR #5 |
 | 30 Nov | Learnings log; small-models-only switch | PR #4 |
-| 30 Nov | Argus fixes written: `url_matches`, healer crash on bad model values (208 Argus tests pass) | Patches in project files; upstream PR needs push access |
+| 30 Nov | Argus fixes written: `url_matches`, healer crash on bad model values | project files |
 | 30 Nov | First live run on the Mac Mini (qwen2.5:3b, llama3.2:3b), $0 | PR #3 |
 | 30 Nov | Tether QVAC SDK assessment; QVAC as an optional runtime | PR #2 |
 | 30 Nov | Argus harness: fixtures, bridge, collector, metrics, report | PR #1 |
-| 30 Nov | Scaffold, plan, roadmap, CI | `main` |
-
-## In progress
-| What | Blocked on |
-| --- | --- |
-| Argus upstream PR | Push access to Skopaq-AI/skopaq for this session, or apply the patches by hand |
-
-## Next (in order)
-1. `forge run --repeat k` with a trial index; pass^k, Wilson CIs and p95 latency in both integrations (Phase 3b).
-2. Scale shop-lite to at least 30 bug and 30 cosmetic heal cases (Phase 3b).
-3. Verify candidate set v1 tags on the Mac Mini; run 4 models on the patched Argus (Phase 3b).
-4. Real Promptfoo and DeepEval runs on the Mac Mini, then remove `forge report` (Phase 4).
-5. Seeded fixture surface and held-out seeds (Phase 2b).
-6. Re-score the self-assessment.
 
 ## Score history
-| Date | Self-assessment | Models tested | Heal cases per model | Repeats |
+| Date | Self-assessment | Models tested | Distinct heal cases per model | Repeats |
 | --- | --- | --- | --- | --- |
-| 30 Nov | 4.6 | 2 | 12 | 1 |
+| 30 Nov | 4.6 | 2 | 6 (3 cosmetic + 3 bug) on shop-lite; 12 rows over 2 models | 1 |
