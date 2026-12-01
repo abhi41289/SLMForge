@@ -7,10 +7,10 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 ## Current state (1 Dec 2026)
 - **Self-assessment:** 4.6 / 10. Direction and metrics are strong; evidence is too thin to rank models. Target ≥6.5 at M2.
 - **Milestone:** M0 done. Working towards **M1** (trustworthy unattended run on the patched Argus pin).
-- **Code:** collector (`forge run`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations, `forge.stats`. 43 unit tests pass (2 skipped, 2 integration deselected); coverage gate 80%.
+- **Code:** collector (`forge run`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations, `forge.stats`, result schema v1 (`forge.schema`). Coverage gate 80%.
 - **CI:** hosted lane green (lint, types, unit 3.11/3.12, target validate, fixture self-test). Mac lane not registered yet.
 - **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 12 heal cases, 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed).
-- **PRs:** #1 to #8 all merged. No open PRs before this one.
+- **PRs:** #1 to #8 all merged; this branch is P1-2.
 
 ## Needs you (blocking the critical path)
 | ID | What | Unblocks |
@@ -48,7 +48,7 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 | ID | Task | Status | Where |
 | --- | --- | --- | --- |
 | P1-1 | Design docs (harness, integrations, rigor, runners) | done | `docs/design/` |
-| P1-2 | Result row and manifest schema v1 | todo | |
+| P1-2 | Result row and manifest schema v1 | done | this PR |
 | P1-3 | Fresh-context review | todo | |
 | P1-4 | Promptfoo granularity decision | todo | |
 | P1-5 | **[you]** Book 3 validation conversations | todo | |
@@ -127,8 +127,8 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 
 ## Next up for an agent (no blockers)
 In this order; each is one PR:
-1. **P1-2** result schema v1 (unblocks P3-5 and P3b-1).
-2. **P3b-1** `--repeat k`, then **P3-10** `error_rate`, then **P3b-2** aggregates.
+1. **P3b-1** `--repeat k` with trial index (unblocked by P1-2).
+2. **P3-10** `error_rate`, then **P3b-2** aggregates.
 3. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
 4. **P2-6** loan-form app, **P2-9** admin-table app.
 5. **P3b-3**, **P3b-4**, **P3b-5**, **P3b-9**, **P3b-10**.
@@ -137,7 +137,8 @@ In this order; each is one PR:
 ## Done log
 | Date | What | Where |
 | --- | --- | --- |
-| 1 Dec | Roadmap rewritten with task IDs, acceptance criteria, metric rationale, dependency graph, risks and an optional heavier-models phase; progress tracker restructured | This PR |
+| 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | this PR |
+| 1 Dec | Roadmap rewritten with task IDs, acceptance criteria, metric rationale, dependency graph, risks and an optional heavier-models phase; progress tracker restructured | prior PR |
 | 30 Nov | README rewritten for public: CI job table, requirements, scope and limits | PR #8 |
 | 30 Nov | Hosted CI upgraded: lint + format, mypy, unit + coverage on 3.11/3.12, target validate, Playwright fixture self-test | PR #8 |
 | 30 Nov | Missing `docs/assessments/qvac.md` added | PR #7 |

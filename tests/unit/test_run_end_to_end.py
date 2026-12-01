@@ -49,9 +49,15 @@ def test_manifest_records_reproducibility_fields(fake_target: Target, tmp_path: 
     store = _run(fake_target, tmp_path, ["ollama/good"])
     m = store.read_manifest()
     assert m["status"] == "complete"
+    assert m["schema_version"] == 1
+    assert m["runtime"]["name"] == "ollama"
+    assert m["prompt_version"] == fake_target.pin.commit if fake_target.pin else None
     assert len(m["fixtures"]["shop-lite"]["hash"]) == 64
     assert m["models"] == ["ollama/good"]
     assert "machine" in m and m["spent_usd"] > 0
+    row = store.rows()[0]
+    assert row["schema_version"] == 1
+    assert row["trial"] == 0
 
 
 def test_resume_skips_finished_cases(fake_target: Target, tmp_path: Path) -> None:
