@@ -67,11 +67,44 @@ def test_error_rows_fail_but_are_not_false_heals() -> None:
             "case": "b1-wrong-total/s-cart",
             "outcome": "error",
             "detail": {"kind": "bug", "variant": "b1-wrong-total", "spec_id": "s-cart", "error": "boom"},
-        }
+        },
+        {
+            "model": "m",
+            "fixture": "shop-lite",
+            "stage": "heal",
+            "case": "b2-checkout-broken/s-checkout",
+            "outcome": "failed",
+            "detail": {"kind": "bug", "variant": "b2-checkout-broken", "spec_id": "s-checkout"},
+        },
     ]
     cases = cases_from_rows(rows, ARGUS / "fixtures")
     assert not cases[0].passed and cases[0].reason == "error: boom"
-    assert summarize(cases)["false_heal_rate"] == 0.0
+    summary = summarize(cases)
+    # Crash is kept out of the false-heal denominator; the caught bug keeps the rate at 0.
+    assert summary["false_heal_rate"] == 0.0
+    assert summary["error_rate"] == 0.5
+    assert summary[BUG_CATCH] == 1.0
+
+
+def test_crash_model_run_raises_error_rate_not_false_heals(fake_target: Target, tmp_path: Path) -> None:
+    """Fake-bridge 'crash' model: heal exits non-zero → error_rate > 0, false_heal unchanged."""
+    store = RunStore(tmp_path, "crash")
+    config = RunConfig(
+        target=fake_target,
+        target_dir=ARGUS,
+        models=["ollama/good", "ollama/crash"],
+        fixtures=["shop-lite"],
+        stages=["heal"],
+        store=store,
+    )
+    Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
+    rows = store.rows()
+    good = summarize(cases_from_rows([r for r in rows if r["model"] == "ollama/good"], ARGUS / "fixtures"))
+    crash = summarize(cases_from_rows([r for r in rows if r["model"] == "ollama/crash"], ARGUS / "fixtures"))
+    assert good.get("error_rate", 0.0) == 0.0
+    assert good["false_heal_rate"] == 0.0
+    assert crash["error_rate"] == 1.0
+    assert "false_heal_rate" not in crash  # every heal row was an error, excluded from the rate
 
 
 def test_load_run_cases_uses_target_thresholds(store: RunStore) -> None:

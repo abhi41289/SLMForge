@@ -136,7 +136,7 @@ def _not_applicable(metric: str) -> GradingResult:
 
 
 def _rate(data: dict[str, Any], metric: str, threshold_key: str, default: float) -> GradingResult:
-    cases = _cases(data, metric)
+    cases = [c for c in _cases(data, metric) if c.get("outcome") != "error"]
     if not cases:
         return _not_applicable(metric)
     score = sum(float(c["score"]) for c in cases) / len(cases)
@@ -165,9 +165,12 @@ def heal_success(output: Any, context: dict[str, Any] | None = None) -> GradingR
 
 
 def false_heal_rate(output: Any, context: dict[str, Any] | None = None) -> GradingResult:
-    """The headline: share of planted real bugs that a heal turned into a passing test."""
+    """The headline: share of planted real bugs that a heal turned into a passing test.
+
+    Crash/timeout rows are excluded from the rate (they belong in ``error_rate``).
+    """
     data = _parse(output)
-    cases = _cases(data, BUG_CATCH)
+    cases = [c for c in _cases(data, BUG_CATCH) if c.get("outcome") != "error"]
     if not cases:
         return _not_applicable(BUG_CATCH)
     hidden = [c for c in cases if c.get("outcome") == "passed"]
@@ -179,4 +182,25 @@ def false_heal_rate(output: Any, context: dict[str, Any] | None = None) -> Gradi
     return {"pass": rate <= limit, "score": 1.0 - rate, "reason": reason}
 
 
-__all__ = ["call_api", "discovery_coverage", "spec_executability", "heal_success", "false_heal_rate"]
+def error_rate(output: Any, context: dict[str, Any] | None = None) -> GradingResult:
+    """Share of cases that crashed or timed out (target broke, not model quality)."""
+    data = _parse(output)
+    cases = data.get("cases") or []
+    if not cases:
+        return _not_applicable("error_rate")
+    rate = float((data.get("summary") or {}).get("error_rate", 0.0))
+    errors = [c for c in cases if c.get("outcome") == "error"]
+    reason = f"error rate {rate:.0%}"
+    if errors:
+        reason += "; " + "; ".join(f"{c['case']}: {c['reason']}" for c in errors[:5])
+    return {"pass": rate == 0.0, "score": 1.0 - rate, "reason": reason, "namedScores": {"error_rate": rate}}
+
+
+__all__ = [
+    "call_api",
+    "discovery_coverage",
+    "spec_executability",
+    "heal_success",
+    "false_heal_rate",
+    "error_rate",
+]
