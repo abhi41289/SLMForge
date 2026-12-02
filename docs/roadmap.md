@@ -62,11 +62,11 @@ Self-assessment targets: 4.6/10 today, **≥6.5 at M2**, ≥7.5 at M3 ([self-ass
 | Phase | Dates (target) | Outcome | Gate | Status |
 | --- | --- | --- | --- | --- |
 | 0. Set up | 30 Nov to 6 Dec | Repo, CI, rules, runner, pins | Both CI lanes green; TCS question sent | Hosted lane done; Mac lane and TCS pending |
-| 1. Design | 1 to 6 Dec | Schemas frozen at v1; design reviewed fresh | Result schema v1 validated in tests; review findings closed | Designs written and accepted; schema and review pending |
+| 1. Design | 1 to 6 Dec | Schemas frozen at v1; design reviewed fresh | Result schema v1 validated in tests; review findings closed | Schema v1 done (P1-2); review (P1-3) and Promptfoo decision (P1-4) pending |
 | 2. Fixtures | 1 to 13 Dec | 2 own apps + TodoMVC with answer keys; bug taxonomy | Every variant behaves as labelled (self-test) | shop-lite + TodoMVC done; loan-form, auth, taxonomy pending |
 | 2b. Seeded fixtures | 14 to 27 Dec | Surface randomized from a seed; held-out seeds | Same answer key passes for 10 seeds | Not started |
 | 3. Harness core | 1 to 13 Dec | Patched Argus pin; reproducible runs; per-tier models | **M1** | Collector done; first live run done; patched re-run pending |
-| 3b. Rigor | 7 Dec to 3 Jan | `--repeat k`, aggregates with CIs and tails, 30+30 cases, candidate-set run | **M2** | `forge.stats` done; rest pending |
+| 3b. Rigor | 7 Dec to 3 Jan | `--repeat k`, aggregates with CIs and tails, 30+30 cases, candidate-set run | **M2** | `forge.stats` + `--repeat k` done; aggregates and case counts pending |
 | 4. First report | 4 to 10 Jan | Results in DeepEval and Promptfoo; `forge report` removed; Mac eval workflow | **M3** | Integrations done in unit tests |
 | 5. Validate + decide | 11 to 17 Jan | 5 conversations; go/change/stop | **M4** | Not started |
 | 6. BFSI pack (optional) | 18 Jan onward | Document pack with field, trap and faithfulness scores | **M6** | Not started |
@@ -341,7 +341,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | ID | Task | Est. | Status |
 | --- | --- | --- | --- |
 | P3b-0 | `forge.stats`: Wilson, pass^k, any-fail, p95, worst | done | done |
-| P3b-1 | `forge run --repeat k` with a trial index | 2 h | todo |
+| P3b-1 | `forge run --repeat k` with a trial index | 2 h | done |
 | P3b-2 | Aggregates module (CIs and tails per model × stage) | 3 h | todo |
 | P3b-3 | Aggregates in DeepEval and Promptfoo output | 2 h | todo |
 | P3b-4 | Minimum-evidence rule and "insufficient evidence" label | 1 h | todo |
@@ -582,7 +582,7 @@ P2-5 ─► P2b-2 renderer ─► P2b-3 CI
 P6-2 runtime ─► P6b-*
 ```
 
-**Critical path to M2:** P3-4 (you) → P3-7 → P3-8, in parallel with P1-2 → P3b-1 → P3b-2 and P2-4 → P2-5/P2-6/P2-9 → P3b-5, all joining at P3b-7. The only blockers that need you are P0-5 (runner) and P3-4 (Argus push).
+**Critical path to M2:** P3-4 (you) → P3-7 → P3-8, in parallel with P3-10 → P3b-2 and P2-4 → P2-5/P2-6/P2-9 → P3b-5, all joining at P3b-7. The only blockers that need you are P0-5 (runner) and P3-4 (Argus push).
 
 ---
 

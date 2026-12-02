@@ -1,8 +1,10 @@
 """forge run + forge report end to end, with the fake bridge and the real fixture server."""
 
+from collections import Counter
 from pathlib import Path
 
 from forge.bridge import BridgeClient
+from forge.cases import cases_from_rows
 from forge.report.markdown import render
 from forge.runner import RunConfig, Runner
 from forge.scoring import score_run
@@ -11,8 +13,16 @@ from forge.targets import Target
 from tests.conftest import ARGUS, ROOT
 
 
-def _run(target: Target, tmp_path: Path, models: list[str], run_id: str = "r1") -> RunStore:
-    store = RunStore(tmp_path, run_id)
+def _run(
+    target: Target,
+    tmp_path: Path,
+    models: list[str],
+    run_id: str = "r1",
+    *,
+    repeat: int = 1,
+    store: RunStore | None = None,
+) -> RunStore:
+    store = store or RunStore(tmp_path, run_id)
     config = RunConfig(
         target=target,
         target_dir=ARGUS,
@@ -20,6 +30,7 @@ def _run(target: Target, tmp_path: Path, models: list[str], run_id: str = "r1") 
         fixtures=["shop-lite"],
         stages=["discover", "generate", "heal"],
         store=store,
+        repeat=repeat,
     )
     Runner(config, BridgeClient(target.bridge, cwd=ROOT), log=lambda _: None).run()
     return store
@@ -58,6 +69,7 @@ def test_manifest_records_reproducibility_fields(fake_target: Target, tmp_path: 
     row = store.rows()[0]
     assert row["schema_version"] == 1
     assert row["trial"] == 0
+    assert m["repeat"] == 1
 
 
 def test_resume_skips_finished_cases(fake_target: Target, tmp_path: Path) -> None:
@@ -65,6 +77,27 @@ def test_resume_skips_finished_cases(fake_target: Target, tmp_path: Path) -> Non
     before = len(store.rows())
     _run(fake_target, tmp_path, ["ollama/good"])
     assert len(store.rows()) == before
+
+
+def test_repeat_three_writes_three_trials(fake_target: Target, tmp_path: Path) -> None:
+    store = _run(fake_target, tmp_path, ["ollama/good"], run_id="rep3", repeat=3)
+    assert store.read_manifest()["repeat"] == 3
+    rows = store.rows()
+    assert {r["trial"] for r in rows} == {0, 1, 2}
+    counts = Counter((r["stage"], r["case"]) for r in rows)
+    assert counts and all(n == 3 for n in counts.values())
+    cases = cases_from_rows(rows, ARGUS / "fixtures")
+    assert all(c.id.endswith(f"|{c.trial}") for c in cases)
+    assert {c.trial for c in cases} == {0, 1, 2}
+
+
+def test_resume_mid_repeat_continues_at_next_trial(fake_target: Target, tmp_path: Path) -> None:
+    store = _run(fake_target, tmp_path, ["ollama/good"], run_id="mid", repeat=1)
+    n0 = len(store.rows())
+    assert {r["trial"] for r in store.rows()} == {0}
+    _run(fake_target, tmp_path, ["ollama/good"], store=store, repeat=3)
+    assert len(store.rows()) == n0 * 3
+    assert {r["trial"] for r in store.rows()} == {0, 1, 2}
 
 
 def test_budget_stops_the_run(fake_target: Target, tmp_path: Path) -> None:

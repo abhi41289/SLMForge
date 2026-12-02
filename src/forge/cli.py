@@ -50,6 +50,7 @@ def run(
     results: Path = typer.Option(RESULTS, help="Results directory"),
     resume: str = typer.Option("", help="Run id to resume"),
     seed: int = typer.Option(0),
+    repeat: int = typer.Option(1, "--repeat", min=1, help="Independent trials per case (writes trial index)"),
 ) -> None:
     """Run each stage for each model on each fixture, and store the results."""
     path = _target_path(target)
@@ -63,6 +64,7 @@ def run(
         stages=[s.strip() for s in stages.split(",") if s.strip()],
         store=RunStore(results, run_id),
         seed=seed,
+        repeat=repeat,
     )
     status = Runner(config, BridgeClient(t.bridge, cwd=Path.cwd()), log=typer.echo).run()
     typer.echo(f"run {run_id}: {status}")

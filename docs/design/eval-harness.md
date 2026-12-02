@@ -90,7 +90,7 @@ Defined in `src/forge/schema.py` (`ResultRow`, `RunManifest`). `RunStore.append`
 
 `{schema_version, model, fixture, stage, case, trial, outcome, detail, usage, at}`
 
-`outcome` is one of `ok | passed | failed | invalid | error`. `trial` defaults to `0` until `--repeat k` (P3b-1).
+`outcome` is one of `ok | passed | failed | invalid | error`. `forge run --repeat k` (default 1) writes `trial` 0..k-1 and records `repeat` on the manifest; resume keys include trial so a killed run continues mid-repeat.
 
 ## Report
 

@@ -83,12 +83,16 @@ class RunStore:
             return []
         return [normalize_row(json.loads(line)) for line in self.rows_path.read_text().splitlines() if line.strip()]
 
-    def done_keys(self) -> set[tuple[str, str, str, str]]:
+    def done_keys(self) -> set[tuple[str, str, str, str, int]]:
         """Keys of rows already written, so an interrupted run can resume. Errors are retried.
 
-        Trial is ignored until ``--repeat k`` (P3b-1); every row today is trial 0.
+        Key is ``(model, fixture, stage, case, trial)``. Legacy v0 rows load as trial 0.
         """
-        return {(r["model"], r["fixture"], r["stage"], r["case"]) for r in self.rows() if r["outcome"] != "error"}
+        return {
+            (r["model"], r["fixture"], r["stage"], r["case"], int(r.get("trial", 0)))
+            for r in self.rows()
+            if r["outcome"] != "error"
+        }
 
     @staticmethod
     def latest(root: Path) -> str:

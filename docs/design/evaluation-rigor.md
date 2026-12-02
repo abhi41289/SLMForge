@@ -97,6 +97,6 @@ A test engine runs in CI every day. A model that false-heals 1 run in 20 will hi
 
 ## 4. How this lands in the code
 - `forge.stats`: Wilson intervals, pass^k, p95. Unit tested.
-- The collector gains `--repeat k`, and each row carries a `trial` index (roadmap Phase 3b).
+- The collector has `--repeat k` (P3b-1); each row carries a `trial` index and the manifest records `repeat`.
 - Fixture randomization from a seed (roadmap Phase 2b).
 - Integrations report the tail measures: DeepEval through each case's score and trial, Promptfoo through `--repeat` and our assertions.
