@@ -280,7 +280,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | P3-8 | **[Mac]** Re-run both anchors on the patched pin | 1 h + Mac time | todo |
 | P3-9 | **[Mac]** Determinism check | 1 h + Mac time | todo |
 | P3-10 | `error_rate` as its own metric everywhere | 1 h | todo |
-| P3-11 | Propose the Argus healer guard upstream | 1.5 h | todo |
+| P3-11 | Propose the Argus healer guard upstream | 1.5 h | done |
 | P3-12 | **[Mac]** One cloud reference run | 1 h | todo |
 
 #### P3-4 [you] Land the Argus fixes upstream
