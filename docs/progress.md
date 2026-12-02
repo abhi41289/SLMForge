@@ -1,16 +1,16 @@
 # Progress tracker
 
-Updated: 2026-12-01. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
+Updated: 2026-12-02. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
 
 Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = needs Abhishek. **[Mac]** = needs the Mac Mini with Ollama.
 
-## Current state (1 Dec 2026)
+## Current state (2 Dec 2026)
 - **Self-assessment:** 4.6 / 10. Direction and metrics are strong; evidence is too thin to rank models. Target ≥6.5 at M2.
 - **Milestone:** M0 done. Working towards **M1** (trustworthy unattended run on the patched Argus pin).
-- **Code:** collector (`forge run`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations, `forge.stats`, result schema v1 (`forge.schema`). Coverage gate 80%.
+- **Code:** collector (`forge run --repeat k`), fixture server and self-test, outcome metrics, `forge.cases` (trial in id), DeepEval and Promptfoo integrations, `forge.stats`, result schema v1 (`forge.schema`). Coverage gate 80%.
 - **CI:** hosted lane green (lint, types, unit 3.11/3.12, target validate, fixture self-test). Mac lane not registered yet.
 - **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 12 heal cases, 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed).
-- **PRs:** #1 to #8 all merged; this branch is P1-2.
+- **PRs:** #1 to #10 all merged; this branch is P3b-1.
 
 ## Needs you (blocking the critical path)
 | ID | What | Unblocks |
@@ -94,7 +94,7 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 | ID | Task | Status | Where |
 | --- | --- | --- | --- |
 | P3b-0 | `forge.stats` | done | PR #5 |
-| P3b-1 | `--repeat k` with trial index | todo | |
+| P3b-1 | `--repeat k` with trial index | done | this PR |
 | P3b-2 | Aggregates module | todo | |
 | P3b-3 | Aggregates in DeepEval and Promptfoo | todo | |
 | P3b-4 | Minimum evidence rule | todo | |
@@ -127,17 +127,17 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 
 ## Next up for an agent (no blockers)
 In this order; each is one PR:
-1. **P3b-1** `--repeat k` with trial index (unblocked by P1-2).
-2. **P3-10** `error_rate`, then **P3b-2** aggregates.
-3. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
-4. **P2-6** loan-form app, **P2-9** admin-table app.
-5. **P3b-3**, **P3b-4**, **P3b-5**, **P3b-9**, **P3b-10**.
-6. **P3-5**, **P3-6**, **P0-7**, **P2-8**, **P4-2**.
+1. **P3-10** `error_rate`, then **P3b-2** aggregates.
+2. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
+3. **P2-6** loan-form app, **P2-9** admin-table app.
+4. **P3b-3**, **P3b-4**, **P3b-5**, **P3b-9**, **P3b-10**.
+5. **P3-5**, **P3-6**, **P0-7**, **P2-8**, **P4-2**.
 
 ## Done log
 | Date | What | Where |
 | --- | --- | --- |
-| 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | this PR |
+| 2 Dec | P3b-1 `forge run --repeat k`; trial in resume keys, EvalCase id, manifest | this PR |
+| 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | PR #10 |
 | 1 Dec | Roadmap rewritten with task IDs, acceptance criteria, metric rationale, dependency graph, risks and an optional heavier-models phase; progress tracker restructured | prior PR |
 | 30 Nov | README rewritten for public: CI job table, requirements, scope and limits | PR #8 |
 | 30 Nov | Hosted CI upgraded: lint + format, mypy, unit + coverage on 3.11/3.12, target validate, Playwright fixture self-test | PR #8 |

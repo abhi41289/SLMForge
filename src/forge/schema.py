@@ -89,6 +89,7 @@ class RunManifest(BaseModel):
     spent_usd: float | None = None
     thresholds: dict[str, float] = Field(default_factory=dict)
     seed: int = 0
+    repeat: int = 1  # number of trials per case (``forge run --repeat k``)
     machine: dict[str, Any] = Field(default_factory=dict)
     runtime: RuntimeInfo = Field(default_factory=RuntimeInfo)
     prompt_version: str | None = None  # target pin SHA when the target is a git pin

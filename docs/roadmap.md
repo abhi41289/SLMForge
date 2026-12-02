@@ -341,7 +341,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | ID | Task | Est. | Status |
 | --- | --- | --- | --- |
 | P3b-0 | `forge.stats`: Wilson, pass^k, any-fail, p95, worst | done | done |
-| P3b-1 | `forge run --repeat k` with a trial index | 2 h | todo |
+| P3b-1 | `forge run --repeat k` with a trial index | 2 h | done |
 | P3b-2 | Aggregates module (CIs and tails per model × stage) | 3 h | todo |
 | P3b-3 | Aggregates in DeepEval and Promptfoo output | 2 h | todo |
 | P3b-4 | Minimum-evidence rule and "insufficient evidence" label | 1 h | todo |

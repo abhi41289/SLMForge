@@ -50,8 +50,11 @@ def run(
     results: Path = typer.Option(RESULTS, help="Results directory"),
     resume: str = typer.Option("", help="Run id to resume"),
     seed: int = typer.Option(0),
+    repeat: int = typer.Option(1, help="Number of trials per case (pass^k needs k>1)"),
 ) -> None:
     """Run each stage for each model on each fixture, and store the results."""
+    if repeat < 1:
+        raise typer.BadParameter("--repeat must be >= 1")
     path = _target_path(target)
     t = load_target(path)
     run_id = resume or new_run_id()
@@ -63,6 +66,7 @@ def run(
         stages=[s.strip() for s in stages.split(",") if s.strip()],
         store=RunStore(results, run_id),
         seed=seed,
+        repeat=repeat,
     )
     status = Runner(config, BridgeClient(t.bridge, cwd=Path.cwd()), log=typer.echo).run()
     typer.echo(f"run {run_id}: {status}")

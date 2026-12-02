@@ -85,12 +85,13 @@ Defined in `src/forge/schema.py` (`ResultRow`, `RunManifest`). `RunStore.append`
 | `models_meta` | `{tag: {quant, context_length, temperature, digest}}` (filled by P3-5) |
 | `runtime` | `{name, version}` (default `ollama`) |
 | `prompt_version` | for Argus, the pinned commit SHA |
+| `repeat` | number of trials per case (`forge run --repeat k`, default 1) |
 
-`results/<run_id>/rows.jsonl`: one row per (model, fixture, stage, case[, trial]):
+`results/<run_id>/rows.jsonl`: one row per (model, fixture, stage, case, trial):
 
 `{schema_version, model, fixture, stage, case, trial, outcome, detail, usage, at}`
 
-`outcome` is one of `ok | passed | failed | invalid | error`. `trial` defaults to `0` until `--repeat k` (P3b-1).
+`outcome` is one of `ok | passed | failed | invalid | error`. `trial` is `0 .. repeat-1`. Resume keys on the 5-tuple; v0 rows without `trial` load as trial 0.
 
 ## Report
 

@@ -30,7 +30,7 @@ DEFAULT_FLOW_RECALL = 0.75
 class EvalCase:
     """One scored unit: a discovery, a generated spec, or a heal attempt."""
 
-    id: str  # model|fixture|stage|case
+    id: str  # model|fixture|stage|case|trial
     model: str
     fixture: str
     stage: str
@@ -45,6 +45,7 @@ class EvalCase:
     expected: str
     usage: dict[str, float] = field(default_factory=dict)
     detail: dict[str, Any] = field(default_factory=dict)
+    trial: int = 0
 
 
 def cases_from_rows(
@@ -69,8 +70,9 @@ def cases_from_rows(
 
 
 def _base(row: dict[str, Any]) -> dict[str, Any]:
+    trial = int(row.get("trial", 0))
     return {
-        "id": "|".join([row["model"], row["fixture"], row["stage"], row["case"]]),
+        "id": "|".join([row["model"], row["fixture"], row["stage"], row["case"], str(trial)]),
         "model": row["model"],
         "fixture": row["fixture"],
         "stage": row["stage"],
@@ -78,6 +80,7 @@ def _base(row: dict[str, Any]) -> dict[str, Any]:
         "outcome": row["outcome"],
         "usage": {k: float(v) for k, v in row.get("usage", {}).items()},
         "detail": row.get("detail", {}),
+        "trial": trial,
     }
 
 
