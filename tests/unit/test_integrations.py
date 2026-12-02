@@ -83,3 +83,31 @@ def test_promptfoo_provider_reports_errors_instead_of_raising() -> None:
     config = {"config": {"target": "/nonexistent", "model": "m"}}
     out = pf.call_api("x", config, {"vars": {"fixture": "f", "stage": "heal"}})
     assert "error" in out
+
+
+def test_error_rate_in_deepeval_and_promptfoo(fake_target: Target, tmp_path: Path) -> None:
+    de = pytest.importorskip("forge.integrations.deepeval")
+    store = RunStore(tmp_path, "crash-int")
+    config = RunConfig(
+        target=fake_target,
+        target_dir=ARGUS,
+        models=["ollama/crash"],
+        fixtures=["shop-lite"],
+        stages=["heal"],
+        store=store,
+    )
+    Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
+    assert de.error_rate_for(store.dir, ARGUS) == 1.0
+
+    out = pf._run(
+        {"target": str(ARGUS), "model": "ollama/crash", "results": str(tmp_path / "pf")},
+        {"fixture": "shop-lite", "stage": "heal"},
+        target=fake_target,
+        bridge=BridgeClient(fake_target.bridge, cwd=ROOT),
+    )
+    result = pf.error_rate(out["output"])
+    assert result["pass"] is False
+    assert result["namedScores"]["error_rate"] == 1.0
+    assert "error rate 100%" in result["reason"]
+    # Crashes must not look like false heals in the Promptfoo cell.
+    assert pf.false_heal_rate(out["output"])["reason"].startswith("no ")

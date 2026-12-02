@@ -45,7 +45,8 @@ def _passes(spec: dict) -> bool:
 def main() -> int:
     req = json.loads(sys.stdin.read())
     model = next(iter(req.get("models", {}).values()), "good")
-    good = "good" in model
+    # "crash" behaves like "good" until heal, then exits non-zero (Argus-broke simulation).
+    good = "good" in model or "crash" in model
     usage = {"input_tokens": 10, "output_tokens": 5, "cost_usd": 0.001, "seconds": 0.01}
     op = req["op"]
     if op == "discover":
@@ -64,6 +65,9 @@ def main() -> int:
     elif op == "execute":
         resp = {"status": "passed" if _passes(req["spec"]) else "failed", "error": None}
     elif op == "heal":
+        if "crash" in model:
+            print("simulated bridge crash", file=sys.stderr)
+            return 2
         spec = req["spec"]
         if _passes(spec):
             resp = {"initial_status": "passed", "final_status": "passed", "attempts": []}

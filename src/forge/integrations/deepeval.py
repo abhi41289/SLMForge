@@ -21,7 +21,15 @@ from typing import Any
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import LLMTestCase
 
-from forge.cases import BUG_CATCH, DISCOVERY_COVERAGE, HEAL_SUCCESS, SPEC_EXECUTABILITY, EvalCase, load_run_cases
+from forge.cases import (
+    BUG_CATCH,
+    DISCOVERY_COVERAGE,
+    HEAL_SUCCESS,
+    SPEC_EXECUTABILITY,
+    EvalCase,
+    load_run_cases,
+    summarize,
+)
 
 
 def to_test_case(case: EvalCase) -> LLMTestCase:
@@ -55,6 +63,11 @@ def to_test_case(case: EvalCase) -> LLMTestCase:
 def load_test_cases(run_dir: str | Path, target_dir: str | Path) -> list[LLMTestCase]:
     """Load a collected run as DeepEval test cases, scored with the target's thresholds."""
     return [to_test_case(c) for c in load_run_cases(run_dir, target_dir)]
+
+
+def error_rate_for(run_dir: str | Path, target_dir: str | Path) -> float:
+    """Crash/timeout share for a stored run. Kept apart from false-heal and other outcome rates."""
+    return float(summarize(load_run_cases(run_dir, target_dir)).get("error_rate", 0.0))
 
 
 class _OutcomeMetric(BaseMetric):
