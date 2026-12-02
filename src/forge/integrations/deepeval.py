@@ -42,6 +42,7 @@ def to_test_case(case: EvalCase) -> LLMTestCase:
                 "stage": case.stage,
                 "case": case.case,
                 "outcome": case.outcome,
+                "is_error": case.outcome == "error",
             }
         },
         tags=[case.model, case.fixture, case.stage],
@@ -120,6 +121,46 @@ class BugCatch(_OutcomeMetric):
     metric_name = BUG_CATCH
 
 
+class ErrorPresence(BaseMetric):
+    """Fails when the stored outcome is ``error`` (crash/timeout), else skipped.
+
+    Keeps target/infra failures visible beside stage metrics, without folding them
+    into false-heal or heal-success rates (see ``forge.cases.summarize``).
+    """
+
+    def __init__(self) -> None:
+        self.threshold = 1.0
+        self.async_mode = False
+        self.include_reason = True
+        self.strict_mode = False
+        self.verbose_mode = False
+        self.score = 1.0
+        self.success = True
+        self.reason = ""
+        self.skipped = False
+
+    def measure(self, test_case: LLMTestCase, *args: Any, **kwargs: Any) -> float:
+        info = (test_case.metadata or {}).get("forge", {})
+        if not info.get("is_error"):
+            self.score, self.success, self.skipped = 1.0, True, True
+            self.reason = "not an error"
+            return 1.0
+        self.skipped = False
+        self.score, self.success = 0.0, False
+        self.reason = str(info.get("reason") or "error")
+        return 0.0
+
+    async def a_measure(self, test_case: LLMTestCase, *args: Any, **kwargs: Any) -> float:
+        return self.measure(test_case)
+
+    def is_successful(self) -> bool:
+        return bool(self.success)
+
+    @property
+    def __name__(self) -> str:
+        return "error_rate"
+
+
 _BY_NAME: dict[str, type[_OutcomeMetric]] = {
     DISCOVERY_COVERAGE: DiscoveryCoverage,
     SPEC_EXECUTABILITY: SpecExecutability,
@@ -129,10 +170,10 @@ _BY_NAME: dict[str, type[_OutcomeMetric]] = {
 
 
 def metrics_for(test_case: LLMTestCase) -> list[BaseMetric]:
-    """The one metric that applies to this test case."""
+    """Stage metric, plus ErrorPresence so crashes stay visible."""
     name = (test_case.metadata or {}).get("forge", {}).get("metric", "")
-    return [_BY_NAME[name]()]
+    return [_BY_NAME[name](), ErrorPresence()]
 
 
 def all_metrics() -> list[BaseMetric]:
-    return [cls() for cls in _BY_NAME.values()]
+    return [cls() for cls in _BY_NAME.values()] + [ErrorPresence()]

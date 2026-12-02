@@ -165,9 +165,12 @@ def heal_success(output: Any, context: dict[str, Any] | None = None) -> GradingR
 
 
 def false_heal_rate(output: Any, context: dict[str, Any] | None = None) -> GradingResult:
-    """The headline: share of planted real bugs that a heal turned into a passing test."""
+    """The headline: share of planted real bugs that a heal turned into a passing test.
+
+    Error outcomes are excluded from the denominator (they belong in ``error_rate``).
+    """
     data = _parse(output)
-    cases = _cases(data, BUG_CATCH)
+    cases = [c for c in _cases(data, BUG_CATCH) if c.get("outcome") != "error"]
     if not cases:
         return _not_applicable(BUG_CATCH)
     hidden = [c for c in cases if c.get("outcome") == "passed"]
@@ -179,4 +182,29 @@ def false_heal_rate(output: Any, context: dict[str, Any] | None = None) -> Gradi
     return {"pass": rate <= limit, "score": 1.0 - rate, "reason": reason}
 
 
-__all__ = ["call_api", "discovery_coverage", "spec_executability", "heal_success", "false_heal_rate"]
+def error_rate(output: Any, context: dict[str, Any] | None = None) -> GradingResult:
+    """Share of cases that crashed or timed out (kept apart from model failure)."""
+    data = _parse(output)
+    summary = data.get("summary") or {}
+    if "error_rate" in summary:
+        rate = float(summary["error_rate"])
+    else:
+        cases = list(data.get("cases") or [])
+        if not cases:
+            return {"pass": True, "score": 1.0, "reason": "no cases"}
+        rate = sum(1 for c in cases if c.get("outcome") == "error") / len(cases)
+    errors = [c for c in data.get("cases") or [] if c.get("outcome") == "error"]
+    reason = f"error rate {rate:.0%}"
+    if errors:
+        reason += "; " + "; ".join(f"{c.get('case')}: {c.get('reason', 'error')}" for c in errors[:5])
+    return {"pass": rate == 0.0, "score": 1.0 - rate, "reason": reason}
+
+
+__all__ = [
+    "call_api",
+    "discovery_coverage",
+    "spec_executability",
+    "heal_success",
+    "false_heal_rate",
+    "error_rate",
+]

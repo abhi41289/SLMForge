@@ -34,11 +34,13 @@ def test_deepeval_metrics_read_outcomes(fake_target: Target, tmp_path: Path) -> 
     cases = de.load_test_cases(store.dir, ARGUS)
     assert len(cases) == len(load_run_cases(store.dir, ARGUS))
     for tc in cases:
-        (metric,) = de.metrics_for(tc)
+        stage_metric, err_metric = de.metrics_for(tc)
         info = tc.metadata["forge"]
-        assert metric.measure(tc) == info["score"]
-        assert metric.is_successful() == info["passed"]
-        assert metric.__name__ == info["metric"]
+        assert stage_metric.measure(tc) == info["score"]
+        assert stage_metric.is_successful() == info["passed"]
+        assert stage_metric.__name__ == info["metric"]
+        err_metric.measure(tc)
+        assert err_metric.skipped is (not info["is_error"])
     hidden = [tc for tc in cases if tc.metadata["forge"]["metric"] == BUG_CATCH and "ollama/sloppy" in tc.tags]
     assert hidden and not any(tc.metadata["forge"]["passed"] for tc in hidden)
 
@@ -83,3 +85,43 @@ def test_promptfoo_provider_reports_errors_instead_of_raising() -> None:
     config = {"config": {"target": "/nonexistent", "model": "m"}}
     out = pf.call_api("x", config, {"vars": {"fixture": "f", "stage": "heal"}})
     assert "error" in out
+
+
+def test_error_rate_visible_in_integrations() -> None:
+    de = pytest.importorskip("forge.integrations.deepeval")
+    from forge.cases import cases_from_rows, summarize
+
+    rows = [
+        {
+            "model": "m",
+            "fixture": "shop-lite",
+            "stage": "heal",
+            "case": "b1-wrong-total/s-cart",
+            "outcome": "error",
+            "detail": {"kind": "bug", "variant": "b1-wrong-total", "spec_id": "s-cart", "error": "boom"},
+            "usage": {},
+        },
+        {
+            "model": "m",
+            "fixture": "shop-lite",
+            "stage": "heal",
+            "case": "b2-checkout-broken/s-checkout",
+            "outcome": "failed",
+            "detail": {"kind": "bug", "variant": "b2-checkout-broken", "spec_id": "s-checkout"},
+            "usage": {},
+        },
+    ]
+    cases = cases_from_rows(rows, ARGUS / "fixtures")
+    summary = summarize(cases)
+    assert summary["error_rate"] > 0
+    assert summary["false_heal_rate"] == 0.0
+
+    payload = json.dumps({"summary": summary, "cases": [c.__dict__ for c in cases], "thresholds": {}})
+    err = pf.error_rate(payload)
+    assert err["pass"] is False and err["score"] < 1.0 and "error rate" in err["reason"]
+    assert pf.false_heal_rate(payload)["pass"] is True
+
+    tc = de.to_test_case(cases[0])
+    _, err_metric = de.metrics_for(tc)
+    assert err_metric.measure(tc) == 0.0
+    assert not err_metric.is_successful()

@@ -160,15 +160,21 @@ def _heal_case(row: dict[str, Any]) -> EvalCase:
 
 
 def summarize(cases: list[EvalCase]) -> dict[str, float]:
-    """Mean score per metric, plus false_heal_rate (share of real-bug cases that ended passing)."""
+    """Mean score per metric, plus false_heal_rate and error_rate.
+
+    Errors count only in ``error_rate``. They are excluded from the false-heal
+    numerator and denominator so a target/runtime crash is not scored as "caught the bug".
+    """
     out: dict[str, float] = {}
     for metric in METRICS:
-        scores = [c.score for c in cases if c.metric == metric]
+        scores = [c.score for c in cases if c.metric == metric and c.outcome != "error"]
         if scores:
             out[metric] = sum(scores) / len(scores)
-    bugs = [c for c in cases if c.metric == BUG_CATCH]
+    bugs = [c for c in cases if c.metric == BUG_CATCH and c.outcome != "error"]
     if bugs:
         out["false_heal_rate"] = sum(1 for c in bugs if c.outcome == "passed") / len(bugs)
+    if cases:
+        out["error_rate"] = sum(1 for c in cases if c.outcome == "error") / len(cases)
     return out
 
 

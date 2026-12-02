@@ -67,11 +67,30 @@ def test_error_rows_fail_but_are_not_false_heals() -> None:
             "case": "b1-wrong-total/s-cart",
             "outcome": "error",
             "detail": {"kind": "bug", "variant": "b1-wrong-total", "spec_id": "s-cart", "error": "boom"},
-        }
+        },
+        {
+            "model": "m",
+            "fixture": "shop-lite",
+            "stage": "heal",
+            "case": "b2-checkout-broken/s-checkout",
+            "outcome": "failed",
+            "detail": {"kind": "bug", "variant": "b2-checkout-broken", "spec_id": "s-checkout"},
+        },
+        {
+            "model": "m",
+            "fixture": "shop-lite",
+            "stage": "heal",
+            "case": "b3-payment-failed/s-checkout",
+            "outcome": "passed",
+            "detail": {"kind": "bug", "variant": "b3-payment-failed", "spec_id": "s-checkout"},
+        },
     ]
     cases = cases_from_rows(rows, ARGUS / "fixtures")
     assert not cases[0].passed and cases[0].reason == "error: boom"
-    assert summarize(cases)["false_heal_rate"] == 0.0
+    summary = summarize(cases)
+    # crash is its own rate; false-heal denom is only non-error bug cases (1 of 2 passed)
+    assert summary["error_rate"] == pytest.approx(1 / 3)
+    assert summary["false_heal_rate"] == pytest.approx(0.5)
 
 
 def test_load_run_cases_uses_target_thresholds(store: RunStore) -> None:
