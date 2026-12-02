@@ -2,6 +2,8 @@
 
 The first SLM Forge run against a real Argus container, using local models only (no cloud keys, $0 spent).
 
+**Cite this run:** for interviews and LinkedIn, prefer the shorter [evidence pack](evidence-pack-argus-2026-11-30.md) (safe claims, Argus source links, caveats). Post draft: [../outreach/linkedin-argus-first-live-run.md](../outreach/linkedin-argus-first-live-run.md).
+
 ## Setup
 
 | Item | Value |

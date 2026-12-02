@@ -1,16 +1,16 @@
 # Progress tracker
 
-Updated: 2026-12-01. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
+Updated: 2026-12-02. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
 
 Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = needs Abhishek. **[Mac]** = needs the Mac Mini with Ollama.
 
-## Current state (1 Dec 2026)
+## Current state (2 Dec 2026)
 - **Self-assessment:** 4.6 / 10. Direction and metrics are strong; evidence is too thin to rank models. Target ≥6.5 at M2.
 - **Milestone:** M0 done. Working towards **M1** (trustworthy unattended run on the patched Argus pin).
 - **Code:** collector (`forge run`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations, `forge.stats`, result schema v1 (`forge.schema`). Coverage gate 80%.
 - **CI:** hosted lane green (lint, types, unit 3.11/3.12, target validate, fixture self-test). Mac lane not registered yet.
-- **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 12 heal cases, 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed).
-- **PRs:** #1 to #8 all merged; this branch is P1-2.
+- **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 12 heal cases, 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed). Citeable summary: [evidence-pack-argus-2026-11-30.md](results/evidence-pack-argus-2026-11-30.md). LinkedIn draft ready (owner posts): [outreach/linkedin-argus-first-live-run.md](outreach/linkedin-argus-first-live-run.md).
+- **PRs:** #1 to #8 all merged on `main`; outreach/evidence-pack work is on this branch.
 
 ## Needs you (blocking the critical path)
 | ID | What | Unblocks |
@@ -137,7 +137,8 @@ In this order; each is one PR:
 ## Done log
 | Date | What | Where |
 | --- | --- | --- |
-| 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | this PR |
+| 2 Dec | Citeable Argus evidence pack + LinkedIn draft; README no longer claims bugs fixed upstream | this PR |
+| 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | prior PR |
 | 1 Dec | Roadmap rewritten with task IDs, acceptance criteria, metric rationale, dependency graph, risks and an optional heavier-models phase; progress tracker restructured | prior PR |
 | 30 Nov | README rewritten for public: CI job table, requirements, scope and limits | PR #8 |
 | 30 Nov | Hosted CI upgraded: lint + format, mypy, unit + coverage on 3.11/3.12, target validate, Playwright fixture self-test | PR #8 |

@@ -4,6 +4,16 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ---
 
+## 2026-12-02: Make the Argus findings citeable before rankings exist
+
+**What changed.** Added an interview/LinkedIn [evidence pack](results/evidence-pack-argus-2026-11-30.md) and a [LinkedIn draft](outreach/linkedin-argus-first-live-run.md) that lead with product bugs found, not model league tables. Corrected the README line that said Argus bugs were “fixed upstream” — patches are written; upstream land is still **P3-4**.
+
+**Learnings.**
+- **Findings beat unfinished rankings for portfolio evidence.** A sceptical lead will believe two re-checkable Argus defects + false-heal framing sooner than a thin scoreboard.
+- **Public wording drifts.** “Fixed upstream” must wait for merge + re-pin + before/after re-run, or the evidence pack becomes a liability in interviews.
+
+---
+
 ## 2026-12-01: Count cases per model, and write tasks an agent can finish
 
 **What changed.** The roadmap now has a task ID, files, acceptance criteria and tests for every build step, a metric rationale section, a dependency graph and an optional phase for heavier models on rented or hosted compute ([roadmap.md](roadmap.md)). [progress.md](progress.md) tracks the same IDs.

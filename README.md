@@ -15,7 +15,7 @@ It plugs into frameworks you may already use: **DeepEval** metrics, a **Promptfo
 
 The core under `src/forge/` stays generic: it never names a specific app or domain.
 
-**Status:** Phases 0–4 built. First live run (3B models on an 8 GB Mac Mini) found two Argus bugs (fixed upstream). We evaluate **small models only** (≤4B). Details: [roadmap](docs/roadmap.md), [learnings](docs/learnings.md), [first live results](docs/results/2026-11-30-first-live-run.md).
+**Status:** Phases 0–4 built. First live run (3B models on an 8 GB Mac Mini) found two Argus bugs; patches are written and pending upstream land + re-run. We evaluate **small models only** (≤4B). Details: [roadmap](docs/roadmap.md), [learnings](docs/learnings.md), [first live results](docs/results/2026-11-30-first-live-run.md), [interview / LinkedIn evidence pack](docs/results/evidence-pack-argus-2026-11-30.md).
 
 ## What it measures for Argus
 
@@ -107,6 +107,8 @@ ARGUS_DIR=~/src/skopaq ARGUS_PYTHON=~/src/skopaq/.venv/bin/python uv run pytest 
 
 | Doc | Contents |
 | --- | --- |
+| [docs/results/evidence-pack-argus-2026-11-30.md](docs/results/evidence-pack-argus-2026-11-30.md) | Citeable interview / LinkedIn evidence from the first Argus live run |
+| [docs/outreach/linkedin-argus-first-live-run.md](docs/outreach/linkedin-argus-first-live-run.md) | Ready-to-post LinkedIn draft (owner posts; do not auto-publish) |
 | [docs/roadmap.md](docs/roadmap.md) | Phases, gates, open-source checklist |
 | [docs/progress.md](docs/progress.md) | Live status |
 | [docs/learnings.md](docs/learnings.md) | Why the plan changed |
