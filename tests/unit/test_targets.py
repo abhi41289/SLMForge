@@ -15,7 +15,7 @@ def test_cli_validate() -> None:
     result = CliRunner().invoke(app, ["target", "validate", str(ARGUS)])
     assert result.exit_code == 0, result.output
     assert "ok: argus" in result.output
-    assert "shop-lite v1" in result.output
+    assert "shop-lite v2" in result.output
 
 
 def test_core_names_no_target_or_domain() -> None:

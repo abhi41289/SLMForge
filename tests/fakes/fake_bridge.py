@@ -33,12 +33,22 @@ def _passes(spec: dict) -> bool:
         if target.startswith("#") and f'id="{target[1:]}"' not in html:
             return False
     for a in spec["assertions"]:
+        atype = a.get("type") or ""
         target = a.get("target") or ""
-        if a["type"] == "text_contains":
+        expected = a.get("expected") or ""
+        if atype == "text_contains":
             if target.startswith("#") and f'id="{target[1:]}"' not in html:
                 return False
-            if a.get("expected") and a["expected"] not in html:
+            if expected and expected not in html:
                 return False
+        elif atype == "element_visible":
+            if target.startswith("#") and f'id="{target[1:]}"' not in html:
+                return False
+            if target.startswith(".") and f'class="{target[1:]}"' not in html and f" {target[1:]}" not in html:
+                return False
+        elif atype == "url_contains" and expected and expected not in html:
+            # Static stand-in: the destination must appear in the loaded markup (form action / href).
+            return False
     return True
 
 
@@ -70,9 +80,15 @@ def main() -> int:
         else:
             first = next(s["target"] for s in spec["steps"] if s["action"] == "goto")
             base = first.rsplit("/", 1)[0]
-            pages = ("index.html", "cart.html", "checkout.html", "confirmation.html")
+            pages = ("index.html", "catalog.html", "cart.html", "checkout.html", "confirmation.html")
             html = "".join(_get(f"{base}/{p}") or "" for p in pages)
-            cosmetic = any(x in html for x in ("signin-btn", "order-total", "submit-order"))
+            # Prefer explicit fixture markers; fall back to legacy id-rename fingerprints.
+            if "forge-kind:cosmetic" in html:
+                cosmetic = True
+            elif "forge-kind:bug" in html:
+                cosmetic = False
+            else:
+                cosmetic = any(x in html for x in ("signin-btn", "order-total", "submit-order"))
             healed = cosmetic if good else True
             resp = {
                 "initial_status": "failed",

@@ -186,7 +186,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | P2-2 | TodoMVC answer key (discover + generate) | done | done |
 | P2-3 | Answer keys versioned and hashed into results | done | done |
 | P2-4 | Planted-bug taxonomy (mutation operators) | 1.5 h | done |
-| P2-5 | Grow `shop-lite` to 12 cosmetic + 12 bug variants | 3 h | todo |
+| P2-5 | Grow `shop-lite` to 12 cosmetic + 12 bug variants | 3 h | done |
 | P2-6 | Second app: `loan-form` (form-heavy), 12 + 12 variants | 4 h | todo |
 | P2-7 | Discovery behind login: start path and credentials | 2 h | todo |
 | P2-8 | Add `title_contains` to known assertions | 0.5 h | todo |

@@ -44,11 +44,8 @@ def test_summary_matches_run_scoring(store: RunStore) -> None:
 def test_false_heals_are_named_in_the_reason(store: RunStore) -> None:
     cases = cases_from_rows(store.rows(), ARGUS / "fixtures")
     hidden = [c for c in cases if c.model == "ollama/sloppy" and c.metric == BUG_CATCH and not c.passed]
-    assert {c.case for c in hidden} == {
-        "b1-wrong-total/s-cart",
-        "b2-checkout-broken/s-checkout",
-        "b3-payment-failed/s-checkout",
-    }
+    assert "b1-wrong-total/s-cart" in {c.case for c in hidden}
+    assert len(hidden) == 12
     assert all(c.reason.startswith("FALSE HEAL") for c in hidden)
 
 

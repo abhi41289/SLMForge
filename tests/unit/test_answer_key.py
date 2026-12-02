@@ -10,7 +10,19 @@ from tests.conftest import ARGUS, SHOP
 def test_shop_lite_key_loads() -> None:
     key = load_answer_key(SHOP)
     assert {v.kind for v in key.variants} == {"cosmetic", "bug"}
-    assert sum(v.kind == "bug" for v in key.variants) == 3
+    assert sum(v.kind == "bug" for v in key.variants) == 12
+    assert sum(v.kind == "cosmetic" for v in key.variants) == 12
+
+
+def test_shop_lite_heal_pairs_meet_twelve() -> None:
+    """P2-5: count distinct (variant, spec) pairs per kind."""
+    key = load_answer_key(SHOP)
+    assert key.version == 2
+    cosmetic = sum(len(v.affects) for v in key.variants if v.kind == "cosmetic")
+    bug = sum(len(v.affects) for v in key.variants if v.kind == "bug")
+    assert cosmetic >= 12 and bug >= 12
+    bug_codes = {(v.description or "").split(":")[0] for v in key.variants if v.kind == "bug"}
+    assert len(bug_codes) >= 5
 
 
 def test_render_fills_base_url() -> None:

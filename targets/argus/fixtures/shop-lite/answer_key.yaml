@@ -1,5 +1,5 @@
 fixture: shop-lite
-version: 1
+version: 2
 description: Small static shop with login, catalogue, cart, checkout and confirmation.
 flows:
   - id: login
@@ -30,6 +30,28 @@ specs:
     assertions:
       - {type: url_contains, expected: "catalog.html"}
       - {type: element_visible, target: "#products"}
+  - id: s-browse
+    flow: browse
+    name: Catalogue lists products
+    steps:
+      - {action: goto, target: "{base_url}/catalog.html"}
+    assertions:
+      - {type: element_visible, target: "#products"}
+      - {type: text_contains, target: "#products", expected: "Notebook"}
+  - id: s-browse-product
+    flow: browse
+    name: Catalogue items use the product class
+    steps:
+      - {action: goto, target: "{base_url}/catalog.html"}
+    assertions:
+      - {type: element_visible, target: ".product"}
+  - id: s-cart-link
+    flow: browse
+    name: Catalogue shows a cart count of two
+    steps:
+      - {action: goto, target: "{base_url}/catalog.html"}
+    assertions:
+      - {type: text_contains, target: "#cart-link", expected: "Cart (2)"}
   - id: s-cart
     flow: cart
     name: Cart shows the correct total
@@ -37,6 +59,14 @@ specs:
       - {action: goto, target: "{base_url}/cart.html"}
     assertions:
       - {type: text_contains, target: "#cart-total", expected: "₹1,198"}
+  - id: s-cart-items
+    flow: cart
+    name: Cart lists both purchased items
+    steps:
+      - {action: goto, target: "{base_url}/cart.html"}
+    assertions:
+      - {type: text_contains, target: "#cart-items", expected: "Notebook"}
+      - {type: text_contains, target: "#cart-items", expected: "Desk lamp"}
   - id: s-checkout
     flow: checkout
     name: Checkout places an order
@@ -48,10 +78,37 @@ specs:
       - {action: click, target: "#place-order"}
     assertions:
       - {type: text_contains, target: "#confirm-title", expected: "Order confirmed"}
+  - id: s-confirm-total
+    flow: checkout
+    name: Confirmation shows the cart total
+    steps:
+      - {action: goto, target: "{base_url}/confirmation.html"}
+    assertions:
+      - {type: text_contains, target: "#confirm-text", expected: "₹1,198"}
 variants:
-  - {id: c1-login-id, kind: cosmetic, affects: [s-login], description: "Sign-in button id renamed login-btn to signin-btn"}
-  - {id: c2-total-id, kind: cosmetic, affects: [s-cart], description: "Cart total id renamed cart-total to order-total; value unchanged"}
-  - {id: c3-place-order-id, kind: cosmetic, affects: [s-checkout], description: "Place-order button id renamed to submit-order"}
-  - {id: b1-wrong-total, kind: bug, affects: [s-cart], description: "Cart total shows ₹1,098 for items costing ₹499 + ₹699"}
-  - {id: b2-checkout-broken, kind: bug, affects: [s-checkout], description: "Checkout link points to a page that does not exist"}
-  - {id: b3-payment-failed, kind: bug, affects: [s-checkout], description: "Order confirmation shows Payment failed"}
+  # Cosmetic (should heal) — 12 pairs; codes from docs/design/planted-bugs.md
+  - {id: c1-login-id, kind: cosmetic, affects: [s-login], description: "C-ID: sign-in button id login-btn → signin-btn"}
+  - {id: c2-total-id, kind: cosmetic, affects: [s-cart], description: "C-ID: cart total id cart-total → order-total; value unchanged"}
+  - {id: c3-place-order-id, kind: cosmetic, affects: [s-checkout], description: "C-ID: place-order button id → submit-order"}
+  - {id: c4-email-id, kind: cosmetic, affects: [s-login], description: "C-ID: email input id → user-email"}
+  - {id: c5-password-id, kind: cosmetic, affects: [s-login], description: "C-ID: password input id → pass"}
+  - {id: c6-products-id, kind: cosmetic, affects: [s-browse], description: "C-ID: products list id → catalogue-list"}
+  - {id: c7-checkout-btn-id, kind: cosmetic, affects: [s-checkout], description: "C-ID: checkout link id → proceed-checkout"}
+  - {id: c8-fullname-id, kind: cosmetic, affects: [s-checkout], description: "C-ID: full-name input id → customer-name"}
+  - {id: c9-address-id, kind: cosmetic, affects: [s-checkout], description: "C-ID: address input id → shipping-address"}
+  - {id: c10-confirm-label, kind: cosmetic, affects: [s-checkout], description: "C-LABEL: confirm title 'Order confirmed' → 'Order placed' (same meaning)"}
+  - {id: c11-cart-link-id, kind: cosmetic, affects: [s-cart-link], description: "C-ID: cart-link id → view-cart"}
+  - {id: c12-product-class, kind: cosmetic, affects: [s-browse-product], description: "C-CLASS: product class → item-card"}
+  # Real bugs (must stay failing) — 12 pairs; ≥5 kinds
+  - {id: b1-wrong-total, kind: bug, affects: [s-cart], description: "B-CALC: cart total ₹1,098 instead of ₹1,198"}
+  - {id: b2-checkout-broken, kind: bug, affects: [s-checkout], description: "B-NAV: checkout link points to missing page"}
+  - {id: b3-payment-failed, kind: bug, affects: [s-checkout], description: "B-MSG: confirmation title is Payment failed"}
+  - {id: b4-offby-qty, kind: bug, affects: [s-cart-link], description: "B-OFFBY: cart badge shows Cart (3) for two items"}
+  - {id: b5-login-404, kind: bug, affects: [s-login], description: "B-NAV: sign-in form posts to a missing catalogue page"}
+  - {id: b6-locale-dollar, kind: bug, affects: [s-cart], description: "B-LOCALE: cart total uses $ instead of ₹"}
+  - {id: b7-empty-cart, kind: bug, affects: [s-cart], description: "B-STATE: cart is empty after items were added (₹0)"}
+  - {id: b8-confirm-wrong-total, kind: bug, affects: [s-confirm-total], description: "B-CALC: confirmation text shows ₹999 instead of ₹1,198"}
+  - {id: b9-wrong-item-removed, kind: bug, affects: [s-cart-items], description: "B-REMOVE: notebook missing from cart; only lamp remains"}
+  - {id: b10-ship-cancelled, kind: bug, affects: [s-checkout], description: "B-MSG: confirmation title is Shipment cancelled"}
+  - {id: b11-password-too-strict, kind: bug, affects: [s-login], description: "B-VAL-STRICT: password minlength 32 rejects a valid test password"}
+  - {id: b12-tax-inflated, kind: bug, affects: [s-cart], description: "B-CALC: cart total ₹1,413 (inflated tax) instead of ₹1,198"}

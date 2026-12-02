@@ -38,11 +38,9 @@ def test_good_model_beats_sloppy_model(fake_target: Target, tmp_path: Path) -> N
     assert sloppy["flow_recall"] == 0.25
     assert sloppy["valid_spec_rate"] == 0.5
     assert sloppy["false_heal_rate"] == 1.0
-    assert set(scores["ollama/sloppy"].heal["shop-lite"].false_heals) == {
-        "b1-wrong-total/s-cart",
-        "b2-checkout-broken/s-checkout",
-        "b3-payment-failed/s-checkout",
-    }
+    false_heals = set(scores["ollama/sloppy"].heal["shop-lite"].false_heals)
+    assert "b1-wrong-total/s-cart" in false_heals
+    assert len(false_heals) == 12
 
 
 def test_manifest_records_reproducibility_fields(fake_target: Target, tmp_path: Path) -> None:
