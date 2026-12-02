@@ -121,7 +121,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | P0-4 | **[you]** Branch protection on `main` | 0.5 h | todo |
 | P0-5 | **[you] [Mac]** Register the Mac Mini as a self-hosted runner | 1 h | todo |
 | P0-6 | **[you]** TCS contract check | 1 h | todo |
-| P0-7 | `LICENSES.md`: models, fixtures, third-party apps | 1 h | todo |
+| P0-7 | `LICENSES.md`: models, fixtures, third-party apps | 1 h | done |
 
 #### P0-4 [you] Branch protection on `main`
 - **Do:** GitHub → Settings → Branches → add a rule for `main`: require a PR, require status checks `lint`, `typecheck`, `unit (py3.11)`, `unit (py3.12)`, `target validate`, `fixture selftest`; block force pushes.

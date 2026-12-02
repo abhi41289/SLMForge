@@ -101,7 +101,7 @@ ARGUS_DIR=~/src/skopaq ARGUS_PYTHON=~/src/skopaq/.venv/bin/python uv run pytest 
 - **Public or synthetic data only.** No client data, no real PII.
 - Headline Argus metric is the **false-heal rate**: a planted real bug must stay a failing test.
 - Rankings need enough cases and repeats (see [evaluation rigor](docs/design/evaluation-rigor.md)); thin runs report findings, not league tables.
-- Licence: Apache-2.0 recommended; final licence and `NOTICE` / third-party model licences land with the open-source checklist in [docs/roadmap.md](docs/roadmap.md).
+- Licence: Apache-2.0 recommended; third-party model / fixture / tool licences are listed in [LICENSES.md](LICENSES.md). Final licence and `NOTICE` land with the open-source checklist in [docs/roadmap.md](docs/roadmap.md).
 
 ## Docs
 
@@ -112,4 +112,5 @@ ARGUS_DIR=~/src/skopaq ARGUS_PYTHON=~/src/skopaq/.venv/bin/python uv run pytest 
 | [docs/learnings.md](docs/learnings.md) | Why the plan changed |
 | [docs/decisions.md](docs/decisions.md) | Decision log |
 | [docs/design/](docs/design/) | Harness, integrations, rigor |
+| [LICENSES.md](LICENSES.md) | Models, fixtures, and third-party tool licences |
 | [CLAUDE.md](CLAUDE.md) | Agent / contributor working rules |
