@@ -4,6 +4,8 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ---
 
+**2026-12-03, PR review:** we chose Claude Code Action over PR-Agent because the repo depends on Playwright (`executor.py`, `browser` extra), so its review can judge Playwright test quality, and PR-Agent would need a separate OpenAI key.
+
 ## 2026-12-01: Count cases per model, and write tasks an agent can finish
 
 **What changed.** The roadmap now has a task ID, files, acceptance criteria and tests for every build step, a metric rationale section, a dependency graph and an optional phase for heavier models on rented or hosted compute ([roadmap.md](roadmap.md)). [progress.md](progress.md) tracks the same IDs.
