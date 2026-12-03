@@ -1,0 +1,28 @@
+name: Claude PR review
+on:
+  pull_request:
+    types: [opened, synchronize]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+jobs:
+  review:
+    if: |
+      github.event_name == 'pull_request' ||
+      contains(github.event.comment.body, '@claude')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Review this pull request. Focus on Playwright test quality: brittle selectors (prefer getByRole/getByTestId), arbitrary waits instead of auto-waiting/expect polling, flakiness sources, fixture and page-object structure, test isolation. Also flag real bugs. Be concise; skip style nits.
+          claude_args: "--max-turns 5"
