@@ -7,7 +7,7 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 ## Current state (7 Dec 2026)
 - **Self-assessment:** 4.6 / 10. Direction and metrics are strong; evidence is too thin to rank models. Target ≥6.5 at M2. `forge recommend` now says "insufficient evidence" instead of implying a rank.
 - **Milestone:** M0 done. Working towards **M1** (trustworthy unattended run on the patched Argus pin). The recommendation code for **M2** is in place; the Mac run is not.
-- **Code:** collector (`forge run --repeat`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations (CIs, pass^k, insufficient-evidence label, generation-call p95), `forge.stats`, `forge.aggregate`, `forge recommend`, result schema v1 (`forge.schema`). Coverage gate 80%. A finished case floor is not reset by one partial extra case, and an empty generation stays a failed case.
+- **Code:** collector (`forge run --repeat`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations (CIs, pass^k, insufficient-evidence label, generation-call p95), `forge.stats`, `forge.aggregate`, `forge recommend`, result schema v1 (`forge.schema`). Coverage gate 80%. A finished case floor is not reset by one partial extra case. A finished empty generation disqualifies generate. Resume refuses a different pin, seed, or fixture, and finishes specs stored on the generation header.
 - **CI:** hosted lane green (lint, types, unit 3.11/3.12, target validate, fixture self-test). Mac lane not registered yet.
 - **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 12 heal cases, 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed).
 - **PRs:** #1 to #8 all merged; this branch is P1-2.

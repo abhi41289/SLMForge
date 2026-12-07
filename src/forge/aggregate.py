@@ -53,6 +53,7 @@ class MetricAggregate:
     min_cases: int = 0
     n_complete: int = 0  # scored cases that have ``repeat`` trials
     qualify_pass_hat: float = 0.0  # pass^5, the qualification bar
+    empty_generation: bool = False  # a finished trial returned no specs
 
 
 def aggregate(
@@ -155,6 +156,8 @@ def _metric_reasons(row: MetricAggregate, thresholds: dict[str, float], qualify_
         bar = float(thresholds.get(_THRESHOLD_KEY[row.metric], 1.0))
         if row.qualify_pass_hat < bar:
             reasons.append(f"{row.metric}: pass^{qualify_k} {row.qualify_pass_hat:.0%} < {bar:.0%}")
+    if row.metric == SPEC_EXECUTABILITY and row.empty_generation:
+        reasons.append(f"{row.metric}: a fixture generated no specs")
     gap = row.mean_fixture - row.worst_fixture_value
     if row.n_cases and gap > WORST_FIXTURE_GAP:
         reasons.append(f"{row.metric}: worst fixture {row.worst_fixture} is {gap:.2f} below the mean")
@@ -199,12 +202,25 @@ def _one(
     else:
         observed = min((len(trials) for _, trials in scored_cases), default=0)
     phk = pass_hat_k(pairs, k)
-    qualify_pass = pass_hat_k(pairs, QUALIFY_REPEATS)
+    qualify_pairs = list(pairs)
+    empty_fixtures: set[str] = set()
+    for (fixture, case_id), trials in scored_cases:
+        if case_id == "specs" and any(not trial.passed for trial in trials):
+            empty_fixtures.add(fixture)
+            # A finished empty batch is a failure even when it did not happen on all 5 trials.
+            short = QUALIFY_REPEATS - len(trials)
+            if short > 0:
+                qualify_pairs.extend((f"{fixture}|{case_id}", False) for _ in range(short))
+    qualify_pass = pass_hat_k(qualify_pairs, QUALIFY_REPEATS)
     failed = ever_failed(pairs)
 
     by_fixture: dict[str, list[bool]] = defaultdict(list)
     for (fixture, _), trials in scored_cases:
+        if fixture in empty_fixtures:
+            continue
         by_fixture[fixture].append(all(trial.passed for trial in trials))
+    for fixture in empty_fixtures:
+        by_fixture[fixture] = [False]
     fixture_rates = {name: sum(flags) / len(flags) for name, flags in by_fixture.items()}
     worst_name, worst_value = worst(fixture_rates)
     mean_fixture = sum(fixture_rates.values()) / len(fixture_rates) if fixture_rates else 0.0
@@ -240,4 +256,5 @@ def _one(
         error_rate=error_rate,
         evidence=evidence,
         min_cases=floor,
+        empty_generation=bool(empty_fixtures),
     )

@@ -12,7 +12,7 @@ from forge.answer_key import fixture_hash, load_answer_key
 from forge.bridge import BridgeClient
 from forge.cases import cases_from_rows, generation_call_seconds
 from forge.report.markdown import render
-from forge.runner import RepeatMismatch, RunConfig, Runner, resolve_repeat
+from forge.runner import CollectionMismatch, RepeatMismatch, RunConfig, Runner, resolve_repeat
 from forge.scoring import score_run
 from forge.store import RunStore, new_run_id
 from forge.targets import STAGES, Target, load_target
@@ -119,7 +119,10 @@ def run(
         seed=seed,
         repeat=repeat_count,
     )
-    status = Runner(config, BridgeClient(t.bridge, cwd=Path.cwd()), log=typer.echo).run()
+    try:
+        status = Runner(config, BridgeClient(t.bridge, cwd=Path.cwd()), log=typer.echo).run()
+    except (RepeatMismatch, CollectionMismatch) as exc:
+        raise typer.BadParameter(str(exc)) from exc
     typer.echo(f"run {run_id}: {status}")
     typer.echo(f"report: forge report {path.parent} --run {run_id}")
 

@@ -26,6 +26,10 @@ class RepeatMismatch(RuntimeError):
     pass
 
 
+class CollectionMismatch(RuntimeError):
+    """The stored run was collected under a different pin, seed, or fixture."""
+
+
 def resolve_repeat(store: RunStore, requested: int | None) -> int:
     """Repeat count for a run. An omitted resume keeps the stored count.
 
@@ -72,6 +76,7 @@ class Runner:
                 raise RepeatMismatch(
                     f"stored run used --repeat {stored}; resume with --repeat {stored} or omit --repeat"
                 )
+            self._refuse_incompatible_resume()
         if not self.c.store.manifest_path.exists():
             self.c.store.write_manifest(
                 {
@@ -142,17 +147,41 @@ class Runner:
             disc = {"flows": resp.get("flows", []), "discovery": resp.get("discovery", resp)}
             self._row(model, name, "discover", "flows", "ok", disc, usage, trial)
 
-        if "generate" not in self.c.stages or self._is_done(model, name, "generate", "specs", trial):
+        if "generate" not in self.c.stages:
             return
-        self.log(f"[{model}] {name}: generate trial {trial}")
-        try:
-            gen, usage = self._call({"op": "generate", "discovery": disc.get("discovery"), "models": env})
-        except BridgeError as exc:
-            self._row(model, name, "generate", "specs", "error", {"error": str(exc)}, _usage(exc), trial)
-            return
-        specs: list[dict[str, Any]] = gen.get("specs", [])
-        self._row(model, name, "generate", "specs", "ok", {"count": len(specs)}, usage, trial)
+        header = self._stored_detail(model, name, "generate", "specs", trial)
+        if header is None:
+            self.log(f"[{model}] {name}: generate trial {trial}")
+            try:
+                gen, usage = self._call({"op": "generate", "discovery": disc.get("discovery"), "models": env})
+            except BridgeError as exc:
+                self._row(model, name, "generate", "specs", "error", {"error": str(exc)}, _usage(exc), trial)
+                return
+            specs = list(gen.get("specs") or [])
+            # The header keeps the payloads so a later resume can finish specs that were not executed.
+            self._row(model, name, "generate", "specs", "ok", {"count": len(specs), "specs": specs}, usage, trial)
+        else:
+            stored_specs = header.get("specs")
+            if isinstance(stored_specs, list):
+                specs = stored_specs
+            else:
+                expected = int(header.get("count") or 0)
+                missing = [
+                    i for i in range(expected) if not self._is_done(model, name, "generate", f"spec-{i:03d}", trial)
+                ]
+                if missing:
+                    raise CollectionMismatch(
+                        f"{name} trial {trial}: generation header has no stored specs, "
+                        f"so spec-{missing[0]:03d} cannot be resumed. Start a new run."
+                    )
+                specs = []
+        stored_url = ""
+        discovery = disc.get("discovery") if isinstance(disc, dict) else None
+        if header is not None and isinstance(discovery, dict):
+            stored_url = str(discovery.get("app_url") or "")
         for i, spec in enumerate(specs):
+            if stored_url and stored_url != url and isinstance(spec, dict):
+                spec = _retarget(spec, stored_url, url)
             case = f"spec-{i:03d}"
             if self._is_done(model, name, "generate", case, trial):
                 continue
@@ -211,6 +240,35 @@ class Runner:
             raise BudgetExceeded(f"budget ${self.c.target.budget_usd:.2f} reached")
         return self.bridge.call(request)
 
+    def _refuse_incompatible_resume(self) -> None:
+        """A resume may finish missing trials. It may not mix them with a different collection."""
+        manifest = self.c.store.read_manifest()
+        raw_target = manifest.get("target")
+        stored_target = raw_target if isinstance(raw_target, dict) else {}
+        raw_pin = stored_target.get("pin")
+        pin = raw_pin if isinstance(raw_pin, dict) else {}
+        stored_pin = pin.get("commit")
+        current_pin = self.c.target.pin.commit if self.c.target.pin else None
+        if stored_pin and current_pin and stored_pin != current_pin:
+            raise CollectionMismatch(
+                f"stored run pinned {str(stored_pin)[:7]}; this target is {current_pin[:7]}. Start a new run."
+            )
+        stored_seed = int(manifest.get("seed") or 0)
+        if stored_seed != self.c.seed:
+            raise CollectionMismatch(
+                f"stored run used --seed {stored_seed}; resume with --seed {stored_seed} or start a new run."
+            )
+        raw_fixtures = manifest.get("fixtures")
+        fixtures = raw_fixtures if isinstance(raw_fixtures, dict) else {}
+        for name in self.c.fixtures:
+            info = fixtures.get(name)
+            if not isinstance(info, dict):
+                continue
+            stored_hash = info.get("hash")
+            current_hash = fixture_hash(self._fixture_dir(name))
+            if stored_hash and stored_hash != current_hash:
+                raise CollectionMismatch(f"fixture {name} changed since the run. Start a new run.")
+
     def _stored_detail(self, model: str, fixture: str, stage: str, case: str, trial: int) -> dict[str, Any] | None:
         if not self._is_done(model, fixture, stage, case, trial):
             return None
@@ -253,6 +311,17 @@ class Runner:
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _retarget(value: Any, old: str, new: str) -> Any:
+    """Point a stored spec at the fixture server for this resume."""
+    if isinstance(value, str):
+        return value.replace(old, new)
+    if isinstance(value, list):
+        return [_retarget(item, old, new) for item in value]
+    if isinstance(value, dict):
+        return {key: _retarget(item, old, new) for key, item in value.items()}
+    return value
 
 
 def _usage(exc: BridgeError) -> Usage:

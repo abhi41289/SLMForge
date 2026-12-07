@@ -15,6 +15,8 @@ A running record of what we learned building SLM Forge and why the plan changed.
 - **A leftover partial case is not the repeat count.** After 30 cases finish all 5 trials, one extra spec with a single trial no longer makes the verdict say "need 5 repeats". Below the floor, or on discovery (no floor), one unfinished fixture still blocks the verdict.
 - **An empty generation stays in the score.** `specs=[]` is one failed case for that fixture. A header that omits `count` is still counted through its spec rows.
 - **Promptfoo stores one directory per model and repeat** (`ollama_qwen2.5_3b-r5`). A repeat-5 config does not resume a leftover repeat-1 directory. DeepEval reads the same latest generation-call seconds as `forge recommend`, so an 800s generation fails the 600s budget in both places.
+- **An empty generation is finished evidence.** One trial that returns no specs disqualifies generate, even when the other fixture has 30 complete cases. A partial extra spec still does not reset the repeat count.
+- **Resume finishes the same collection.** A different pin, seed, or fixture hash is refused. The generation header stores the specs it returned, so a stop after that header still executes the missing specs.
 
 **2026-12-03, PR review:** we chose Claude Code Action over PR-Agent because the repo depends on Playwright (`executor.py`, `browser` extra), so its review can judge Playwright test quality, and PR-Agent would need a separate OpenAI key.
 

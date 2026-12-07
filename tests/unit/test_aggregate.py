@@ -241,6 +241,60 @@ def test_a_partial_extra_case_does_not_cancel_a_complete_floor() -> None:
     assert ok and reasons == ()
 
 
+def test_a_completed_empty_generation_blocks_qualification() -> None:
+    cases = [
+        _case(
+            stage="generate",
+            metric=SPEC_EXECUTABILITY,
+            fixture="full",
+            case=f"spec-{i}",
+            trial=trial,
+            outcome="passed",
+            passed=True,
+            score=1.0,
+        )
+        for i in range(30)
+        for trial in range(5)
+    ]
+    cases.append(
+        _case(
+            stage="generate",
+            metric=SPEC_EXECUTABILITY,
+            fixture="gap",
+            case="specs",
+            trial=0,
+            outcome="failed",
+            passed=False,
+            score=0.0,
+        )
+    )
+    cases.extend(
+        _case(
+            stage="generate",
+            metric=SPEC_EXECUTABILITY,
+            fixture="gap",
+            case=f"spec-{i}",
+            trial=trial,
+            outcome="passed",
+            passed=True,
+            score=1.0,
+        )
+        for i in range(4)
+        for trial in range(4)
+    )
+    rows = aggregate(cases, repeat=5, min_cases={"spec_executability": 30})
+    assert rows[0].evidence == "ok" and rows[0].empty_generation
+    ok, reasons = qualifies(
+        "m",
+        "generate",
+        rows,
+        thresholds={"healthy_pass_rate": 0.6},
+        time_budget_s={"generate": 600.0},
+    )
+    assert not ok
+    assert any("generated no specs" in reason for reason in reasons)
+
+
 def test_a_partial_fixture_still_blocks_a_stage_without_a_floor() -> None:
     cases = [
         _case(

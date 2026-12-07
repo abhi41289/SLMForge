@@ -5,13 +5,14 @@ import re
 from collections import Counter
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from forge.bridge import BridgeClient
 from forge.cases import cases_from_rows, summarize
 from forge.cli import app
 from forge.report.markdown import render
-from forge.runner import RepeatMismatch, RunConfig, Runner, resolve_repeat
+from forge.runner import CollectionMismatch, RepeatMismatch, RunConfig, Runner, resolve_repeat
 from forge.scoring import score_run
 from forge.store import RunStore
 from forge.targets import Target
@@ -72,6 +73,54 @@ def test_resume_skips_finished_cases(fake_target: Target, tmp_path: Path) -> Non
     before = len(store.rows())
     _run(fake_target, tmp_path, ["ollama/good"])
     assert len(store.rows()) == before
+
+
+def test_resume_executes_specs_the_header_already_stored(fake_target: Target, tmp_path: Path) -> None:
+    store = _run(fake_target, tmp_path, ["ollama/good"])
+    rows = store.rows()
+    headers = [row for row in rows if row["stage"] == "generate" and row["case"] == "specs"]
+    assert headers and isinstance(headers[0]["detail"].get("specs"), list)
+    kept = [row for row in rows if not (row["stage"] == "generate" and str(row["case"]).startswith("spec-"))]
+    store.rows_path.write_text("".join(json.dumps(row) + "\n" for row in kept), encoding="utf-8")
+    config = RunConfig(
+        target=fake_target,
+        target_dir=ARGUS,
+        models=["ollama/good"],
+        fixtures=["shop-lite"],
+        stages=["discover", "generate", "heal"],
+        store=store,
+    )
+    Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
+    again = store.rows()
+    resumed = [
+        row
+        for row in again
+        if row["stage"] == "generate" and str(row["case"]).startswith("spec-") and row["outcome"] == "passed"
+    ]
+    assert resumed
+    assert sum(1 for row in again if row["stage"] == "generate" and row["case"] == "specs") == len(headers)
+
+
+def test_resume_refuses_a_different_collection(fake_target: Target, tmp_path: Path) -> None:
+    store = _run(fake_target, tmp_path, ["ollama/good"])
+    config = RunConfig(
+        target=fake_target,
+        target_dir=ARGUS,
+        models=["ollama/good"],
+        fixtures=["shop-lite"],
+        stages=["discover"],
+        store=store,
+    )
+    manifest = json.loads(store.manifest_path.read_text(encoding="utf-8"))
+    manifest["seed"] = 4
+    store.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(CollectionMismatch, match="seed"):
+        Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
+    manifest["seed"] = 0
+    manifest["fixtures"]["shop-lite"]["hash"] = "0" * 64
+    store.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(CollectionMismatch, match="shop-lite"):
+        Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
 
 
 def test_budget_stops_the_run(fake_target: Target, tmp_path: Path) -> None:
