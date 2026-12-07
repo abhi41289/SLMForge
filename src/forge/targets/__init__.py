@@ -45,6 +45,10 @@ class Target(BaseModel):
     max_heal_attempts: int = 3
     budget_usd: float = 5.0
     thresholds: dict[str, float] = Field(default_factory=dict)
+    # Distinct cases required before a rate may be called a pass or a fail. Trials do not count.
+    min_cases: dict[str, int] = Field(default_factory=dict)
+    # Provisional per-call p95 budget, in seconds. Compared by the qualify verdict.
+    time_budget_s: dict[str, float] = Field(default_factory=dict)
 
     def models_env(self, model: str) -> dict[str, str]:
         """Use one model tag for every slot."""

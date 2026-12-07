@@ -30,3 +30,11 @@ thresholds:   # provisional until agreed with QA leads
   healthy_pass_rate: 0.6
   heal_success_rate: 0.66
   false_heal_rate: 0.0   # maximum
+min_cases:   # distinct (fixture, variant, spec) cases; repeats do not count
+  bug_catch: 30
+  heal_success: 30
+  spec_executability: 30
+time_budget_s:   # provisional p95 per bridge call, seconds
+  discover: 300
+  generate: 600
+  heal: 120

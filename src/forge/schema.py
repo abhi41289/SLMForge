@@ -92,6 +92,7 @@ class RunManifest(BaseModel):
     machine: dict[str, Any] = Field(default_factory=dict)
     runtime: RuntimeInfo = Field(default_factory=RuntimeInfo)
     prompt_version: str | None = None  # target pin SHA when the target is a git pin
+    repeat: int = 1
 
 
 def normalize_row(raw: dict[str, Any]) -> dict[str, Any]:

@@ -1,8 +1,14 @@
 """forge run + forge report end to end, with the fake bridge and the real fixture server."""
 
+import json
+from collections import Counter
 from pathlib import Path
 
+from typer.testing import CliRunner
+
 from forge.bridge import BridgeClient
+from forge.cases import cases_from_rows, summarize
+from forge.cli import app
 from forge.report.markdown import render
 from forge.runner import RunConfig, Runner
 from forge.scoring import score_run
@@ -72,6 +78,50 @@ def test_budget_stops_the_run(fake_target: Target, tmp_path: Path) -> None:
     store = _run(tight, tmp_path, ["ollama/good"])
     assert store.read_manifest()["status"].startswith("stopped")
     assert len(store.rows()) < 10
+
+
+def test_repeat_three_resumes_the_missing_trial(fake_target: Target, tmp_path: Path) -> None:
+    store = RunStore(tmp_path, "r-repeat")
+    config = RunConfig(
+        target=fake_target,
+        target_dir=ARGUS,
+        models=["ollama/good"],
+        fixtures=["shop-lite"],
+        stages=["discover", "generate", "heal"],
+        store=store,
+        repeat=3,
+    )
+    bridge = BridgeClient(fake_target.bridge, cwd=ROOT)
+    Runner(config, bridge, log=lambda _: None).run()
+    full = store.rows()
+    assert store.read_manifest()["repeat"] == 3
+    counts = Counter((row["model"], row["fixture"], row["stage"], row["case"]) for row in full)
+    assert set(counts.values()) == {3}
+    assert {row["trial"] for row in full} == {0, 1, 2}
+    trimmed = [row for row in full if row["trial"] != 2]
+    store.rows_path.write_text("".join(json.dumps(row) + "\n" for row in trimmed), encoding="utf-8")
+    Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
+    again = store.rows()
+    assert len(again) == len(full)
+    assert sum(1 for row in again if row["trial"] == 0) == sum(1 for row in full if row["trial"] == 0)
+
+
+def test_crash_sets_error_rate_and_leaves_false_heal_unchanged(fake_target: Target, tmp_path: Path) -> None:
+    good = _run(fake_target, tmp_path, ["ollama/good"], run_id="good")
+    crashed = _run(fake_target, tmp_path, ["ollama/good-crash"], run_id="crash")
+    good_cases = cases_from_rows(good.rows(), ARGUS / "fixtures")
+    crash_cases = cases_from_rows(crashed.rows(), ARGUS / "fixtures")
+    assert summarize(good_cases)["false_heal_rate"] == summarize(crash_cases)["false_heal_rate"] == 0.0
+    assert summarize(crash_cases)["error_rate"] > 0
+    assert any(row["outcome"] == "error" and row["case"] == "b1-wrong-total/s-cart" for row in crashed.rows())
+
+
+def test_recommend_withholds_a_verdict_on_thin_evidence(fake_target: Target, tmp_path: Path) -> None:
+    _run(fake_target, tmp_path, ["ollama/good"], run_id="r1")
+    result = CliRunner().invoke(app, ["recommend", str(ARGUS), "--run", "r1", "--results", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert "insufficient evidence" in result.output
+    assert "need 5 repeats" in result.output
 
 
 def test_report_calls_out_false_heals(fake_target: Target, tmp_path: Path) -> None:

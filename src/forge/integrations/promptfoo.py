@@ -22,6 +22,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from forge.aggregate import MetricAggregate, aggregate
 from forge.bridge import BridgeClient
 from forge.cases import (
     BUG_CATCH,
@@ -63,6 +64,7 @@ def _run(
     stages = ["discover", "generate"] if stage == "generate" else [stage]
     target = target or load_target(target_dir / "target.yaml")
     store = RunStore(Path(config.get("results", "results/promptfoo")), _slug(model))
+    repeat = int(config.get("repeat", 1))
     runner = Runner(
         RunConfig(
             target=target,
@@ -72,6 +74,7 @@ def _run(
             stages=stages,
             store=store,
             seed=int(config.get("seed", 0)),
+            repeat=repeat,
         ),
         bridge or BridgeClient(target.bridge, cwd=Path.cwd()),
         log=lambda _msg: None,
@@ -88,6 +91,9 @@ def _run(
                 "model": model,
                 "summary": summarize(cases),
                 "thresholds": target.thresholds,
+                "min_cases": target.min_cases,
+                "time_budget_s": target.time_budget_s,
+                "repeat": repeat,
                 "cases": [_case_dict(c) for c in cases],
             },
             ensure_ascii=False,
@@ -139,21 +145,80 @@ def _rate(data: dict[str, Any], metric: str, threshold_key: str, default: float)
     cases = _cases(data, metric)
     if not cases:
         return _not_applicable(metric)
-    score = sum(float(c["score"]) for c in cases) / len(cases)
+    scored = [c for c in cases if c.get("outcome") != "error"]
+    score = sum(float(c["score"]) for c in scored) / len(scored) if scored else 0.0
     threshold = float(data.get("thresholds", {}).get(threshold_key, default))
-    failing = [f"{c['case']}: {c['reason']}" for c in cases if not c["passed"]]
+    failing = [f"{c['case']}: {c['reason']}" for c in scored if not c["passed"]]
     reason = f"{metric} {score:.0%} (needs {threshold:.0%})"
     if failing:
         reason += "; " + "; ".join(failing[:5])
-    return {"pass": score >= threshold, "score": score, "reason": reason}
+    result: GradingResult = {"pass": score >= threshold, "score": score, "reason": reason}
+    return _with_aggregate(result, data, metric, findings=failing)
+
+
+def _named(row: MetricAggregate) -> dict[str, float]:
+    return {
+        "rate": row.rate,
+        "ci_low": row.ci_low,
+        "ci_high": row.ci_high,
+        "pass_hat_k": row.pass_hat_k,
+        "p95_latency_s": row.p95_latency_s,
+        "error_rate": row.error_rate,
+    }
+
+
+def _aggregates(data: dict[str, Any]) -> list[MetricAggregate]:
+    built: list[EvalCase] = []
+    for raw in data.get("cases", []):
+        built.append(
+            EvalCase(
+                id=str(raw.get("id", "")),
+                model=str(raw["model"]),
+                fixture=str(raw["fixture"]),
+                stage=str(raw["stage"]),
+                case=str(raw["case"]),
+                trial=int(raw.get("trial") or 0),
+                outcome=str(raw["outcome"]),
+                metric=str(raw["metric"]),
+                score=float(raw["score"]),
+                passed=bool(raw["passed"]),
+                reason=str(raw.get("reason", "")),
+                input=str(raw.get("input", "")),
+                output=str(raw.get("output", "")),
+                expected=str(raw.get("expected", "")),
+                usage={k: float(v) for k, v in (raw.get("usage") or {}).items()},
+            )
+        )
+    floors = {str(k): int(v) for k, v in (data.get("min_cases") or {}).items()}
+    return aggregate(built, repeat=int(data.get("repeat") or 1), min_cases=floors)
+
+
+def _with_aggregate(
+    result: GradingResult, data: dict[str, Any], metric: str, findings: list[str] | None = None
+) -> GradingResult:
+    row = next((item for item in _aggregates(data) if item.metric == metric), None)
+    if row is None:
+        return result
+    named = _named(row)
+    if row.evidence != "ok":
+        reason = f"insufficient evidence (n={row.n_cases} < {row.min_cases})"
+        if findings:
+            reason += "; findings, not a verdict: " + "; ".join(findings[:5])
+        return {"pass": False, "score": row.rate, "reason": reason, "namedScores": named}
+    tail = f"; rate {row.rate:.0%} CI [{row.ci_low:.3f}, {row.ci_high:.3f}] pass^{row.n_trials} {row.pass_hat_k:.0%}"
+    if row.error_rate:
+        tail += f"; error_rate {row.error_rate:.0%}"
+    return {**result, "reason": str(result["reason"]) + tail, "namedScores": named}
 
 
 def discovery_coverage(output: Any, context: dict[str, Any] | None = None) -> GradingResult:
-    cases = _cases(_parse(output), DISCOVERY_COVERAGE)
+    data = _parse(output)
+    cases = _cases(data, DISCOVERY_COVERAGE)
     if not cases:
         return _not_applicable(DISCOVERY_COVERAGE)
     c = cases[0]
-    return {"pass": bool(c["passed"]), "score": float(c["score"]), "reason": str(c["reason"])}
+    result: GradingResult = {"pass": bool(c["passed"]), "score": float(c["score"]), "reason": str(c["reason"])}
+    return _with_aggregate(result, data, DISCOVERY_COVERAGE)
 
 
 def spec_executability(output: Any, context: dict[str, Any] | None = None) -> GradingResult:
@@ -165,18 +230,27 @@ def heal_success(output: Any, context: dict[str, Any] | None = None) -> GradingR
 
 
 def false_heal_rate(output: Any, context: dict[str, Any] | None = None) -> GradingResult:
-    """The headline: share of planted real bugs that a heal turned into a passing test."""
+    """The headline: share of planted real bugs that a heal turned into a passing test.
+
+    Crashes are left out of the rate and reported as ``error_rate``.
+    """
     data = _parse(output)
     cases = _cases(data, BUG_CATCH)
     if not cases:
         return _not_applicable(BUG_CATCH)
-    hidden = [c for c in cases if c.get("outcome") == "passed"]
-    rate = len(hidden) / len(cases)
+    scored = [c for c in cases if c.get("outcome") != "error"]
+    hidden = [c for c in scored if c.get("outcome") == "passed"]
+    rate = len(hidden) / len(scored) if scored else 0.0
     limit = float(data.get("thresholds", {}).get("false_heal_rate", 0.0))
     reason = f"false-heal rate {rate:.0%} (max {limit:.0%})"
     if hidden:
         reason += "; hidden bugs: " + ", ".join(c["case"] for c in hidden)
-    return {"pass": rate <= limit, "score": 1.0 - rate, "reason": reason}
+    errors = len(cases) - len(scored)
+    if errors:
+        reason += f"; error_rate {errors / len(cases):.0%}"
+    findings = [c["case"] for c in hidden]
+    result: GradingResult = {"pass": rate <= limit, "score": 1.0 - rate, "reason": reason}
+    return _with_aggregate(result, data, BUG_CATCH, findings=findings)
 
 
 __all__ = ["call_api", "discovery_coverage", "spec_executability", "heal_success", "false_heal_rate"]

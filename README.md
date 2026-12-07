@@ -88,7 +88,15 @@ uv run forge run targets/argus --models ollama/qwen2.5:3b,ollama/llama3.2:3b --f
 uv run forge report targets/argus   # writes results/<run_id>/report.md
 ```
 
-`forge run` copies `targets/argus/bridge.py` into the container, serves each fixture (healthy, then every planted variant), and calls the bridge per stage. Runs are resumable (`--resume <run_id>`) and stop at the target’s `budget_usd`.
+`forge run` copies `targets/argus/bridge.py` into the container, serves each fixture (healthy, then every planted variant), and calls the bridge per stage. Runs are resumable (`--resume <run_id>`), repeatable (`--repeat 5` for pass^5), and stop at the target’s `budget_usd`.
+
+Recommend a model for a stage from a stored run (no model calls):
+
+```bash
+uv run forge recommend targets/argus --run <run_id>
+```
+
+Each line is `qualifies`, `does not qualify: ...`, or `insufficient evidence (n=... < 30)`. Qualifying needs pass^5 at the stage bar, no false heal in any repeat, the worst fixture within 0.15 of the mean, p95 inside the stage time budget, and at least 30 distinct cases. The fixtures on `main` are 3 cosmetic and 3 bug cases, so the command reports insufficient evidence until those apps grow and a Mac run uses `--repeat 5`.
 
 Bridge integration test (real Argus checkout, canned LLM, real browser):
 

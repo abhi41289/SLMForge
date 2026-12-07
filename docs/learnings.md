@@ -4,6 +4,15 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ---
 
+## 2026-12-07: A recommendation is a verdict, and thin evidence is not a pass
+
+**What changed.** `forge run --repeat k` stores a trial index and can resume mid-trial. `forge recommend` (and the DeepEval and Promptfoo reasons) now say whether a model qualifies for a stage. Crashes are `error_rate` and no longer move the false-heal rate.
+
+**Learnings.**
+- **The first live run cannot be turned into a recommendation.** 3 bug cases and 3 cosmetic cases per model, one trial, is below the floor. The honest output is `insufficient evidence (n=3 < 30)`, not "0 false heals, so it qualifies".
+- **pass^5 is a different question from the average.** A single lucky trial can clear the rate bar and still fail pass^5. Qualifying therefore requires `--repeat 5`.
+- **What still has to happen on the Mac, in order.** Land the Argus fixes (P3-4), register the runner (P0-5), re-run the anchors on the patched pin (P3-8), then `forge run targets/argus --models <candidates> --repeat 5` and `forge recommend targets/argus`. Until shop-lite, loan-form and admin-table reach 30 + 30 distinct heal cases, the verdict stays "insufficient evidence" even if every planted bug is caught.
+
 **2026-12-03, PR review:** we chose Claude Code Action over PR-Agent because the repo depends on Playwright (`executor.py`, `browser` extra), so its review can judge Playwright test quality, and PR-Agent would need a separate OpenAI key.
 
 ## 2026-12-01: Count cases per model, and write tasks an agent can finish

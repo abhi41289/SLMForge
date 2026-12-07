@@ -48,10 +48,10 @@ def passes(metric: str, value: float, threshold: float) -> bool:
 
 
 def latest_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep the last row per (model, fixture, stage, case); resumed runs may retry errors."""
-    latest: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    """Keep the last row per (model, fixture, stage, case, trial). Resumed runs may retry errors."""
+    latest: dict[tuple[str, str, str, str, int], dict[str, Any]] = {}
     for row in rows:
-        latest[(row["model"], row["fixture"], row["stage"], row["case"])] = row
+        latest[(row["model"], row["fixture"], row["stage"], row["case"], int(row.get("trial") or 0))] = row
     return list(latest.values())
 
 

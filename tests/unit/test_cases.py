@@ -71,7 +71,9 @@ def test_error_rows_fail_but_are_not_false_heals() -> None:
     ]
     cases = cases_from_rows(rows, ARGUS / "fixtures")
     assert not cases[0].passed and cases[0].reason == "error: boom"
-    assert summarize(cases)["false_heal_rate"] == 0.0
+    summary = summarize(cases)
+    assert summary["false_heal_rate"] == 0.0
+    assert summary["error_rate"] == 1.0
 
 
 def test_load_run_cases_uses_target_thresholds(store: RunStore) -> None:

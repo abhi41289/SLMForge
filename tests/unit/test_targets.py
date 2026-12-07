@@ -16,6 +16,7 @@ def test_cli_validate() -> None:
     assert result.exit_code == 0, result.output
     assert "ok: argus" in result.output
     assert "shop-lite v1" in result.output
+    assert "heal cases: 3 cosmetic, 3 bug (insufficient; need 30 + 30)" in result.output
 
 
 def test_core_names_no_target_or_domain() -> None:

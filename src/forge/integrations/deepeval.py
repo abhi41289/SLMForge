@@ -15,12 +15,15 @@ a planted bug was caught) when the run was collected. They only read it back.
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import LLMTestCase
 
+from forge.aggregate import aggregate, format_verdict, qualifies
 from forge.cases import BUG_CATCH, DISCOVERY_COVERAGE, HEAL_SUCCESS, SPEC_EXECUTABILITY, EvalCase, load_run_cases
 
 
@@ -54,7 +57,57 @@ def to_test_case(case: EvalCase) -> LLMTestCase:
 
 def load_test_cases(run_dir: str | Path, target_dir: str | Path) -> list[LLMTestCase]:
     """Load a collected run as DeepEval test cases, scored with the target's thresholds."""
-    return [to_test_case(c) for c in load_run_cases(run_dir, target_dir)]
+    from forge.targets import load_target
+
+    run_dir, target_dir = Path(run_dir), Path(target_dir)
+    target = load_target(target_dir / "target.yaml")
+    cases = load_run_cases(run_dir, target_dir)
+    repeat = 1
+    manifest_path = run_dir / "manifest.json"
+    if manifest_path.exists():
+        repeat = int(json.loads(manifest_path.read_text(encoding="utf-8")).get("repeat") or 1)
+    return [to_test_case(case) for case in _with_intervals(cases, repeat=repeat, min_cases=target.min_cases)]
+
+
+def reliability_report(
+    cases: list[EvalCase],
+    *,
+    repeat: int,
+    min_cases: dict[str, int],
+    thresholds: dict[str, float],
+    time_budget_s: dict[str, float],
+    stages: list[str],
+) -> str:
+    """Aggregate table a ``deepeval test run`` can print after the per-case results."""
+    rows = aggregate(cases, repeat=repeat, min_cases=min_cases)
+    models: list[str] = []
+    for case in cases:
+        if case.model not in models:
+            models.append(case.model)
+    lines = ["model | stage | verdict"]
+    for model in models:
+        for stage in stages:
+            ok, reasons = qualifies(model, stage, rows, thresholds=thresholds, time_budget_s=time_budget_s)
+            lines.append(format_verdict(model, stage, ok, reasons))
+    return "\n".join(lines)
+
+
+def _with_intervals(cases: list[EvalCase], *, repeat: int, min_cases: dict[str, int]) -> list[EvalCase]:
+    rows = {(row.model, row.stage, row.metric): row for row in aggregate(cases, repeat=repeat, min_cases=min_cases)}
+    out: list[EvalCase] = []
+    for case in cases:
+        row = rows.get((case.model, case.stage, case.metric))
+        if row is None:
+            out.append(case)
+            continue
+        if row.evidence != "ok":
+            reason = f"insufficient evidence (n={row.n_cases} < {row.min_cases}); {case.reason}"
+        else:
+            reason = f"{case.reason}; CI [{row.ci_low:.3f}, {row.ci_high:.3f}] pass^{row.n_trials} {row.pass_hat_k:.0%}"
+        if row.error_rate:
+            reason += f"; error_rate {row.error_rate:.0%}"
+        out.append(replace(case, reason=reason))
+    return out
 
 
 class _OutcomeMetric(BaseMetric):

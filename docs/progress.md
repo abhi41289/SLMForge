@@ -1,13 +1,13 @@
 # Progress tracker
 
-Updated: 2026-12-01. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
+Updated: 2026-12-07. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
 
 Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = needs Abhishek. **[Mac]** = needs the Mac Mini with Ollama.
 
-## Current state (1 Dec 2026)
-- **Self-assessment:** 4.6 / 10. Direction and metrics are strong; evidence is too thin to rank models. Target ≥6.5 at M2.
-- **Milestone:** M0 done. Working towards **M1** (trustworthy unattended run on the patched Argus pin).
-- **Code:** collector (`forge run`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations, `forge.stats`, result schema v1 (`forge.schema`). Coverage gate 80%.
+## Current state (7 Dec 2026)
+- **Self-assessment:** 4.6 / 10. Direction and metrics are strong; evidence is too thin to rank models. Target ≥6.5 at M2. `forge recommend` now says "insufficient evidence" instead of implying a rank.
+- **Milestone:** M0 done. Working towards **M1** (trustworthy unattended run on the patched Argus pin). The recommendation code for **M2** is in place; the Mac run is not.
+- **Code:** collector (`forge run --repeat`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations (CIs, pass^k, insufficient-evidence label), `forge.stats`, `forge.aggregate`, `forge recommend`, result schema v1 (`forge.schema`). Coverage gate 80%.
 - **CI:** hosted lane green (lint, types, unit 3.11/3.12, target validate, fixture self-test). Mac lane not registered yet.
 - **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 12 heal cases, 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed).
 - **PRs:** #1 to #8 all merged; this branch is P1-2.
@@ -87,7 +87,7 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 | P3-7 | Re-pin Argus to the fixed commit | todo (needs P3-4) | |
 | P3-8 | **[Mac]** Re-run anchors on patched pin | todo (needs P3-7, P0-5 or manual run) | |
 | P3-9 | **[Mac]** Determinism check | todo | |
-| P3-10 | `error_rate` metric | todo | |
+| P3-10 | `error_rate` metric | done | `summarize`, both integrations |
 | P3-11 | Argus healer-guard proposal text | todo | |
 | P3-12 | **[Mac]** One cloud reference run | todo | |
 
@@ -95,16 +95,16 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 | ID | Task | Status | Where |
 | --- | --- | --- | --- |
 | P3b-0 | `forge.stats` | done | PR #5 |
-| P3b-1 | `--repeat k` with trial index | todo | |
-| P3b-2 | Aggregates module | todo | |
-| P3b-3 | Aggregates in DeepEval and Promptfoo | todo | |
-| P3b-4 | Minimum evidence rule | todo | |
-| P3b-5 | Case-count check | todo | |
+| P3b-1 | `--repeat k` with trial index | done | `forge run --repeat` |
+| P3b-2 | Aggregates module | done | `forge.aggregate` |
+| P3b-3 | Aggregates in DeepEval and Promptfoo | done | reason + `namedScores`; `reliability_report` |
+| P3b-4 | Minimum evidence rule | done | `target.yaml` `min_cases` |
+| P3b-5 | Case-count check | done | `forge target validate` prints the count and warns below 30 + 30 (live count is 3 + 3) |
 | P3b-6 | **[Mac]** Verify candidate set v1 | todo | |
 | P3b-7 | **[Mac]** Candidate-set run | todo | |
 | P3b-8 | Router and cascade policies | todo | |
-| P3b-9 | Stage time budgets | todo | |
-| P3b-10 | "Qualifies" verdict | todo | |
+| P3b-9 | Stage time budgets | done | `time_budget_s` in `target.yaml` |
+| P3b-10 | "Qualifies" verdict | done | `forge recommend` |
 
 ### Phase 4: First report
 | ID | Task | Status | Where |
@@ -128,16 +128,23 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 
 ## Next up for an agent (no blockers)
 In this order; each is one PR:
-1. **P3b-1** `--repeat k` with trial index (unblocked by P1-2).
-2. **P3-10** `error_rate`, then **P3b-2** aggregates.
-3. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
-4. **P2-6** loan-form app, **P2-9** admin-table app.
-5. **P3b-3**, **P3b-4**, **P3b-5**, **P3b-9**, **P3b-10**.
-6. **P3-5**, **P3-6**, **P0-7**, **P2-8**, **P4-2**.
+1. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
+2. **P2-6** loan-form app, **P2-9** admin-table app.
+3. **P3-5** model metadata, **P3-6** per-tier assignment, **P0-7** `LICENSES.md`, **P2-8** `title_contains`, **P4-2** parity on real rows.
+4. **P3-11** Argus healer-guard proposal text.
+
+## Deploying a recommendation (needs you, then the Mac)
+The verdict code is ready. A model can be recommended only after this sequence:
+1. **[you] P3-4** Land `argus-fixes/0001` and `0002` on Skopaq-AI/skopaq, then **P3-7** re-pin.
+2. **[you] [Mac] P0-5** Register the self-hosted runner and set `MAC_RUNNER=on`.
+3. **[Mac] P3-8** `uv run forge run targets/argus --models ollama/qwen2.5:3b,ollama/llama3.2:3b --repeat 5 --seed 0`
+4. **[Mac]** `uv run forge recommend targets/argus`
+5. Grow fixtures to 30 cosmetic + 30 bug cases (P2-5, P2-6, P2-9) before treating any "qualifies" line as a ranking. Until then the command is supposed to say insufficient evidence.
 
 ## Done log
 | Date | What | Where |
 | --- | --- | --- |
+| 7 Dec | P3b-1 `--repeat`, P3-10 `error_rate`, P3b-2 aggregates, P3b-3 integration tails, P3b-4 minimum evidence, P3b-5 case-count warning, P3b-9 time budgets, P3b-10 `forge recommend` | this PR |
 | 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | this PR |
 | 1 Dec | Roadmap rewritten with task IDs, acceptance criteria, metric rationale, dependency graph, risks and an optional heavier-models phase; progress tracker restructured | prior PR |
 | 30 Nov | README rewritten for public: CI job table, requirements, scope and limits | PR #8 |

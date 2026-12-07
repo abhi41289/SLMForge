@@ -30,11 +30,12 @@ DEFAULT_FLOW_RECALL = 0.75
 class EvalCase:
     """One scored unit: a discovery, a generated spec, or a heal attempt."""
 
-    id: str  # model|fixture|stage|case
+    id: str  # model|fixture|stage|case|trial
     model: str
     fixture: str
     stage: str
     case: str
+    trial: int
     outcome: str  # the stored row outcome: ok | passed | failed | invalid | error
     metric: str
     score: float
@@ -69,12 +70,14 @@ def cases_from_rows(
 
 
 def _base(row: dict[str, Any]) -> dict[str, Any]:
+    trial = int(row.get("trial") or 0)
     return {
-        "id": "|".join([row["model"], row["fixture"], row["stage"], row["case"]]),
+        "id": "|".join([row["model"], row["fixture"], row["stage"], row["case"], str(trial)]),
         "model": row["model"],
         "fixture": row["fixture"],
         "stage": row["stage"],
         "case": row["case"],
+        "trial": trial,
         "outcome": row["outcome"],
         "usage": {k: float(v) for k, v in row.get("usage", {}).items()},
         "detail": row.get("detail", {}),
@@ -160,15 +163,24 @@ def _heal_case(row: dict[str, Any]) -> EvalCase:
 
 
 def summarize(cases: list[EvalCase]) -> dict[str, float]:
-    """Mean score per metric, plus false_heal_rate (share of real-bug cases that ended passing)."""
+    """Mean score per metric, plus false_heal_rate and error_rate.
+
+    Errors are counted only in ``error_rate``. They are left out of every other
+    rate, including the false-heal numerator and denominator.
+    """
     out: dict[str, float] = {}
+    scored = [c for c in cases if c.outcome != "error"]
     for metric in METRICS:
-        scores = [c.score for c in cases if c.metric == metric]
+        scores = [c.score for c in scored if c.metric == metric]
         if scores:
             out[metric] = sum(scores) / len(scores)
-    bugs = [c for c in cases if c.metric == BUG_CATCH]
+    bugs = [c for c in scored if c.metric == BUG_CATCH]
     if bugs:
         out["false_heal_rate"] = sum(1 for c in bugs if c.outcome == "passed") / len(bugs)
+    elif any(c.metric == BUG_CATCH for c in cases):
+        out["false_heal_rate"] = 0.0
+    if cases:
+        out["error_rate"] = sum(1 for c in cases if c.outcome == "error") / len(cases)
     return out
 
 

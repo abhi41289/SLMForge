@@ -1,0 +1,181 @@
+"""Aggregates and the qualify verdict. Hand-checked Wilson bounds and pass^k."""
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from forge.aggregate import aggregate, format_verdict, qualifies
+from forge.cases import BUG_CATCH, HEAL_SUCCESS, EvalCase
+from forge.stats import wilson_interval
+
+
+def _case(**overrides: object) -> EvalCase:
+    data: dict[str, object] = {
+        "id": "m|shop|heal|b/s|0",
+        "model": "m",
+        "fixture": "shop",
+        "stage": "heal",
+        "case": "b/s",
+        "trial": 0,
+        "outcome": "failed",
+        "metric": BUG_CATCH,
+        "score": 1.0,
+        "passed": True,
+        "reason": "",
+        "input": "",
+        "output": "",
+        "expected": "",
+        "usage": {"seconds": 1.0, "input_tokens": 10.0, "output_tokens": 5.0},
+    }
+    data.update(overrides)
+    data["id"] = "|".join(
+        [str(data["model"]), str(data["fixture"]), str(data["stage"]), str(data["case"]), str(data["trial"])]
+    )
+    return EvalCase(**data)  # type: ignore[arg-type]
+
+
+def test_wilson_upper_bounds_match_the_roadmap() -> None:
+    assert wilson_interval(0, 12)[1] == pytest.approx(0.2425, abs=1e-4)
+    assert wilson_interval(0, 30)[1] == pytest.approx(0.1135, abs=1e-4)
+    misses = [_case(case=f"b{i}/s", fixture=f"f{i}", passed=False, score=0.0, outcome="passed") for i in range(12)]
+    row = aggregate(misses, repeat=1, min_cases={"bug_catch": 30})[0]
+    assert row.n_cases == 12 and row.rate == 0.0
+    assert row.ci_high == pytest.approx(0.2425, abs=1e-4)
+    assert row.evidence == "insufficient"
+    wider = aggregate(
+        [_case(case=f"b{i}/s", passed=False, score=0.0, outcome="passed") for i in range(30)],
+        repeat=1,
+        min_cases={"bug_catch": 30},
+    )[0]
+    assert wider.ci_high == pytest.approx(0.1135, abs=1e-4)
+    assert wider.evidence == "ok"
+
+
+def test_pass_hat_3_on_a_known_table() -> None:
+    cases: list[EvalCase] = []
+    table = {"a": [True, True, True], "b": [True, True, True], "c": [True, False, True]}
+    for name, flags in table.items():
+        for trial, flag in enumerate(flags):
+            cases.append(
+                _case(
+                    case=name,
+                    trial=trial,
+                    metric=HEAL_SUCCESS,
+                    passed=flag,
+                    score=1.0 if flag else 0.0,
+                    outcome="passed" if flag else "failed",
+                )
+            )
+    row = aggregate(cases, repeat=3, min_cases={})[0]
+    assert row.pass_hat_k == pytest.approx(2 / 3)
+    assert row.n_trials == 3 and row.any_fail_over_k is True
+
+
+def test_errors_do_not_count_as_cases_or_false_heals() -> None:
+    cases = [
+        _case(case="b1/s", trial=0, passed=True, outcome="failed"),
+        _case(case="b2/s", trial=0, outcome="error", passed=False, score=0.0),
+    ]
+    row = aggregate(cases, repeat=1, min_cases={})[0]
+    assert row.n_cases == 1 and row.rate == 1.0 and row.error_rate == pytest.approx(0.5)
+    assert row.any_fail_over_k is False
+
+
+def test_qualifies_only_with_enough_cases_repeats_and_no_false_heal() -> None:
+    cases: list[EvalCase] = []
+    for i in range(30):
+        for trial in range(5):
+            cases.append(_case(case=f"b{i}/s", trial=trial, passed=True, score=1.0, outcome="failed"))
+            cases.append(
+                _case(
+                    case=f"c{i}/s",
+                    trial=trial,
+                    metric=HEAL_SUCCESS,
+                    passed=True,
+                    score=1.0,
+                    outcome="passed",
+                )
+            )
+    floors = {"bug_catch": 30, "heal_success": 30}
+    rows = aggregate(cases, repeat=5, min_cases=floors)
+    thresholds = {"heal_success_rate": 0.66, "false_heal_rate": 0.0, "flow_recall": 0.75}
+    ok, reasons = qualifies("m", "heal", rows, thresholds=thresholds, time_budget_s={"heal": 120})
+    assert ok and reasons == ()
+    assert format_verdict("m", "heal", ok, reasons) == "m heal: qualifies"
+
+    thin = aggregate(cases[:2], repeat=1, min_cases=floors)
+    ok, reasons = qualifies("m", "heal", thin, thresholds=thresholds, time_budget_s={"heal": 120})
+    assert not ok and reasons[0].startswith("insufficient evidence")
+    assert format_verdict("m", "heal", ok, reasons).split(": ", 1)[1].startswith("insufficient evidence")
+
+    slow = [
+        _case(**{**c.__dict__, "usage": {"seconds": 500.0, "input_tokens": 1.0, "output_tokens": 1.0}}) for c in cases
+    ]
+    slow_rows = aggregate(slow, repeat=5, min_cases=floors)
+    ok, reasons = qualifies("m", "heal", slow_rows, thresholds=thresholds, time_budget_s={"heal": 120})
+    assert not ok and any("p95 latency" in reason for reason in reasons)
+
+
+def test_low_pass_rate_and_a_weak_fixture_are_named() -> None:
+    cases: list[EvalCase] = []
+    for i in range(30):
+        flag = i < 15
+        fixture = "strong" if flag else "weak"
+        for trial in range(5):
+            cases.append(
+                _case(
+                    fixture=fixture,
+                    case=f"c{i}/s",
+                    trial=trial,
+                    metric=HEAL_SUCCESS,
+                    passed=flag,
+                    score=1.0 if flag else 0.0,
+                    outcome="passed" if flag else "failed",
+                )
+            )
+    rows = aggregate(cases, repeat=5, min_cases={"heal_success": 30})
+    ok, reasons = qualifies(
+        "m",
+        "heal",
+        [row for row in rows if row.metric == HEAL_SUCCESS],
+        thresholds={"heal_success_rate": 0.66},
+        time_budget_s={},
+    )
+    assert not ok
+    assert any("pass^5" in reason for reason in reasons)
+    assert any("worst fixture weak" in reason for reason in reasons)
+
+
+def test_one_false_heal_disqualifies() -> None:
+    cases = [_case(case=f"b{i}/s", trial=trial, passed=True, outcome="failed") for i in range(30) for trial in range(5)]
+    cases.append(_case(case="b0/s", trial=4, passed=False, score=0.0, outcome="passed"))
+    rows = aggregate(cases, repeat=5, min_cases={"bug_catch": 30, "heal_success": 30})
+    # heal_success is missing, so the stage is not fully evidenced
+    bug_only = [row for row in rows if row.metric == BUG_CATCH]
+    ok, reasons = qualifies(
+        "m",
+        "heal",
+        bug_only,
+        thresholds={"heal_success_rate": 0.66, "false_heal_rate": 0.0},
+        time_budget_s={"heal": 120},
+    )
+    # missing heal_success means the stage has only bug_catch; STAGE_METRICS still wants both,
+    # and a present bug_catch row with a false heal must be named.
+    assert not ok
+    assert any("false heal" in reason for reason in reasons)
+
+
+@given(st.lists(st.booleans(), min_size=1, max_size=30))
+def test_interval_contains_the_rate(flags: list[bool]) -> None:
+    cases = [
+        _case(
+            case=f"b{i}/s",
+            passed=flag,
+            score=1.0 if flag else 0.0,
+            outcome="failed" if flag else "passed",
+        )
+        for i, flag in enumerate(flags)
+    ]
+    row = aggregate(cases, repeat=1, min_cases={})[0]
+    assert row.ci_low <= row.rate + 1e-9
+    assert row.rate <= row.ci_high + 1e-9

@@ -31,6 +31,7 @@ class RunConfig:
     stages: list[str]
     store: RunStore
     seed: int = 0
+    repeat: int = 1
     repo_root: Path = Path(".")
 
 
@@ -60,6 +61,7 @@ class Runner:
                     "budget_usd": t.budget_usd,
                     "thresholds": t.thresholds,
                     "seed": self.c.seed,
+                    "repeat": self.c.repeat,
                     "machine": machine_info(),
                     "runtime": {"name": "ollama", "version": None},
                     "prompt_version": t.pin.commit if t.pin else None,
@@ -70,7 +72,8 @@ class Runner:
         try:
             for model in self.c.models:
                 for name, key in keys.items():
-                    self._run_fixture(model, name, key)
+                    for trial in range(self.c.repeat):
+                        self._run_fixture(model, name, key, trial)
         except BudgetExceeded as exc:
             status = f"stopped: {exc}"
             self.log(status)
@@ -87,49 +90,51 @@ class Runner:
     def _models_env(self, model: str) -> dict[str, str]:
         return self.c.target.models_env(model)
 
-    def _run_fixture(self, model: str, name: str, key: AnswerKey) -> None:
+    def _run_fixture(self, model: str, name: str, key: AnswerKey, trial: int) -> None:
         stages = self.c.stages
         if "discover" in stages or "generate" in stages:
             if key.url:
-                self._discover_and_generate(model, name, key, key.url)
+                self._discover_and_generate(model, name, key, key.url, trial)
             else:
                 with FixtureServer(self._fixture_dir(name)) as srv:
-                    self._discover_and_generate(model, name, key, srv.url(self.c.target.fixture_host))
+                    self._discover_and_generate(model, name, key, srv.url(self.c.target.fixture_host), trial)
         if "heal" in stages and key.variants:
-            self._heal(model, name, key)
+            self._heal(model, name, key, trial)
 
-    def _discover_and_generate(self, model: str, name: str, key: AnswerKey, url: str) -> None:
+    def _discover_and_generate(self, model: str, name: str, key: AnswerKey, url: str, trial: int) -> None:
         env = self._models_env(model)
-        disc = self._stored_detail(model, name, "discover", "flows")
+        disc = self._stored_detail(model, name, "discover", "flows", trial)
         if disc is None:
-            self.log(f"[{model}] {name}: discover {url}")
+            self.log(f"[{model}] {name}: discover {url} trial {trial}")
             try:
                 resp, usage = self._call(
                     {"op": "discover", "url": url, "models": env, "max_pages": self.c.target.max_pages}
                 )
             except BridgeError as exc:
-                self._row(model, name, "discover", "flows", "error", {"error": str(exc)}, Usage())
+                self._row(model, name, "discover", "flows", "error", {"error": str(exc)}, Usage(), trial)
                 return
             disc = {"flows": resp.get("flows", []), "discovery": resp.get("discovery", resp)}
-            self._row(model, name, "discover", "flows", "ok", disc, usage)
+            self._row(model, name, "discover", "flows", "ok", disc, usage, trial)
 
-        if "generate" not in self.c.stages or self._is_done(model, name, "generate", "specs"):
+        if "generate" not in self.c.stages or self._is_done(model, name, "generate", "specs", trial):
             return
-        self.log(f"[{model}] {name}: generate")
+        self.log(f"[{model}] {name}: generate trial {trial}")
         try:
             gen, usage = self._call({"op": "generate", "discovery": disc.get("discovery"), "models": env})
         except BridgeError as exc:
-            self._row(model, name, "generate", "specs", "error", {"error": str(exc)}, Usage())
+            self._row(model, name, "generate", "specs", "error", {"error": str(exc)}, Usage(), trial)
             return
         specs: list[dict[str, Any]] = gen.get("specs", [])
-        self._row(model, name, "generate", "specs", "ok", {"count": len(specs)}, usage)
+        self._row(model, name, "generate", "specs", "ok", {"count": len(specs)}, usage, trial)
         for i, spec in enumerate(specs):
             case = f"spec-{i:03d}"
-            if self._is_done(model, name, "generate", case):
+            if self._is_done(model, name, "generate", case, trial):
                 continue
             problems = spec_problems(spec)
             if problems:
-                self._row(model, name, "generate", case, "invalid", {"spec": spec, "problems": problems}, Usage())
+                self._row(
+                    model, name, "generate", case, "invalid", {"spec": spec, "problems": problems}, Usage(), trial
+                )
                 continue
             try:
                 res, usage = self._call({"op": "execute", "spec": spec, "models": env})
@@ -137,19 +142,23 @@ class Runner:
                 detail = {"spec": spec, "error": res.get("error")}
             except BridgeError as exc:
                 outcome, detail, usage = "error", {"spec": spec, "error": str(exc)}, Usage()
-            self._row(model, name, "generate", case, outcome, detail, usage)
+            self._row(model, name, "generate", case, outcome, detail, usage, trial)
 
-    def _heal(self, model: str, name: str, key: AnswerKey) -> None:
+    def _heal(self, model: str, name: str, key: AnswerKey, trial: int) -> None:
         env = self._models_env(model)
         for variant in key.variants:
-            pending = [s for s in variant.affects if not self._is_done(model, name, "heal", f"{variant.id}/{s}")]
+            pending = [
+                spec_id
+                for spec_id in variant.affects
+                if not self._is_done(model, name, "heal", f"{variant.id}/{spec_id}", trial)
+            ]
             if not pending:
                 continue
             with FixtureServer(self._fixture_dir(name), variant=variant.id) as srv:
                 base = srv.url(self.c.target.fixture_host)
                 for spec_id in pending:
                     spec = key.spec(spec_id).render(base)
-                    self.log(f"[{model}] {name}: heal {variant.id}/{spec_id} ({variant.kind})")
+                    self.log(f"[{model}] {name}: heal {variant.id}/{spec_id} ({variant.kind}) trial {trial}")
                     case = f"{variant.id}/{spec_id}"
                     try:
                         res, usage = self._call(
@@ -168,7 +177,7 @@ class Runner:
                     except BridgeError as exc:
                         final, usage = "error", Usage()
                         detail = {"kind": variant.kind, "variant": variant.id, "spec_id": spec_id, "error": str(exc)}
-                    self._row(model, name, "heal", case, final, detail, usage)
+                    self._row(model, name, "heal", case, final, detail, usage, trial)
 
     # ------------------------------------------------------------------
     def _call(self, request: dict[str, Any]) -> tuple[dict[str, Any], Usage]:
@@ -176,18 +185,18 @@ class Runner:
             raise BudgetExceeded(f"budget ${self.c.target.budget_usd:.2f} reached")
         return self.bridge.call(request)
 
-    def _stored_detail(self, model: str, fixture: str, stage: str, case: str) -> dict[str, Any] | None:
-        if not self._is_done(model, fixture, stage, case):
+    def _stored_detail(self, model: str, fixture: str, stage: str, case: str, trial: int) -> dict[str, Any] | None:
+        if not self._is_done(model, fixture, stage, case, trial):
             return None
         for row in self.c.store.rows():
-            key = (row["model"], row["fixture"], row["stage"], row["case"])
-            if key == (model, fixture, stage, case) and row["outcome"] != "error":
+            key = (row["model"], row["fixture"], row["stage"], row["case"], int(row.get("trial") or 0))
+            if key == (model, fixture, stage, case, trial) and row["outcome"] != "error":
                 detail: dict[str, Any] = row["detail"]
                 return detail
         return None
 
-    def _is_done(self, model: str, fixture: str, stage: str, case: str) -> bool:
-        return (model, fixture, stage, case) in self._done
+    def _is_done(self, model: str, fixture: str, stage: str, case: str, trial: int) -> bool:
+        return (model, fixture, stage, case, trial) in self._done
 
     def _row(
         self,
@@ -213,7 +222,7 @@ class Runner:
                 "trial": trial,
             }
         )
-        self._done.add((model, fixture, stage, case))
+        self._done.add((model, fixture, stage, case, trial))
 
 
 def _now() -> str:

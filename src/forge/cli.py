@@ -6,8 +6,10 @@ from pathlib import Path
 
 import typer
 
+from forge.aggregate import aggregate, format_verdict, qualifies
 from forge.answer_key import load_answer_key
 from forge.bridge import BridgeClient
+from forge.cases import cases_from_rows
 from forge.report.markdown import render
 from forge.runner import RunConfig, Runner
 from forge.scoring import score_run
@@ -38,6 +40,23 @@ def target_validate(path: Path) -> None:
             f"  fixture {name} v{key.version}: {len(key.flows)} flows, "
             f"{len(key.specs)} specs, {len(key.variants)} variants"
         )
+    cosmetic = bug = 0
+    for name in target.fixtures:
+        key = load_answer_key(path.parent / "fixtures" / name)
+        for variant in key.variants:
+            if variant.kind == "cosmetic":
+                cosmetic += len(variant.affects)
+            else:
+                bug += len(variant.affects)
+    need_cosmetic = int(target.min_cases.get("heal_success", 0))
+    need_bug = int(target.min_cases.get("bug_catch", 0))
+    if need_cosmetic and need_bug and cosmetic >= need_cosmetic and bug >= need_bug:
+        heal_status = "ok"
+    elif need_cosmetic or need_bug:
+        heal_status = f"insufficient; need {need_cosmetic} + {need_bug}"
+    else:
+        heal_status = "ok"
+    typer.echo(f"heal cases: {cosmetic} cosmetic, {bug} bug ({heal_status})")
     typer.echo(f"ok: {target.name}@{target.version}, {len(target.stages)} stages")
 
 
@@ -50,6 +69,7 @@ def run(
     results: Path = typer.Option(RESULTS, help="Results directory"),
     resume: str = typer.Option("", help="Run id to resume"),
     seed: int = typer.Option(0),
+    repeat: int = typer.Option(1, "--repeat", min=1, help="Trials per case. pass^k needs 5 before a model qualifies."),
 ) -> None:
     """Run each stage for each model on each fixture, and store the results."""
     path = _target_path(target)
@@ -63,6 +83,7 @@ def run(
         stages=[s.strip() for s in stages.split(",") if s.strip()],
         store=RunStore(results, run_id),
         seed=seed,
+        repeat=repeat,
     )
     status = Runner(config, BridgeClient(t.bridge, cwd=Path.cwd()), log=typer.echo).run()
     typer.echo(f"run {run_id}: {status}")
@@ -84,6 +105,37 @@ def report(
     out = store.dir / "report.md"
     out.write_text(render(store.read_manifest(), scores, rows), encoding="utf-8")
     typer.echo(f"wrote {out}")
+
+
+@app.command()
+def recommend(
+    target: Path = typer.Argument(..., help="Target directory or target.yaml"),
+    run_id: str = typer.Option("", "--run", help="Run id (default: latest)"),
+    results: Path = typer.Option(RESULTS, help="Results directory"),
+) -> None:
+    """Say which stored models qualify for which stage.
+
+    Below the case minimum the line says insufficient evidence. It does not call the model a pass or a fail.
+    """
+    path = _target_path(target)
+    t = load_target(path)
+    run_id = run_id or RunStore.latest(results)
+    store = RunStore(results, run_id)
+    manifest = store.read_manifest()
+    cases = cases_from_rows(store.rows(), path.parent / "fixtures", t.thresholds)
+    rows = aggregate(cases, repeat=int(manifest.get("repeat") or 1), min_cases=t.min_cases)
+    models = list(manifest.get("models") or [])
+    for case in cases:
+        if case.model not in models:
+            models.append(case.model)
+    stages = [stage.name for stage in t.stages]
+    if not models:
+        typer.echo(f"{run_id}: no cases")
+        return
+    for model in models:
+        for stage in stages:
+            ok, reasons = qualifies(model, stage, rows, thresholds=t.thresholds, time_budget_s=t.time_budget_s)
+            typer.echo(format_verdict(model, stage, ok, reasons))
 
 
 @fixture_app.command("serve")
