@@ -52,7 +52,7 @@ Live board: [progress.md](progress.md) § "Who does what". Summary as of 7 Dec 2
 | **P3-4** | Land `argus-fixes/` on Skopaq-AI/skopaq; send merged SHA | Unblocks M1 patched re-run |
 | **P0-5** | Register Mac Mini runner; `MAC_RUNNER=on` | Unattended model runs / Mac CI |
 | **P0-4** | Branch protection on `main` | Safer agent merges |
-| *(secret)* | `ANTHROPIC_API_KEY` for Claude PR review | Reviews already wired (PR #11) |
+| *(secret)* | `ANTHROPIC_API_KEY` for Claude PR review (only secret the workflow reads) | Reviews already wired (PR #11); missing key fails `review` |
 | **P0-6** | TCS open-source question in writing | Only blocks public release (M5) |
 
 Later **[you]** only: P1-5 book conversations; P2b-4 held-out seeds; P5-2 / P5-4 validate + decide; P7-6 / P7-8 public safety + flip; P8-4 heavy-model budget; P6b-5 Tether reply.
@@ -334,7 +334,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 - **Done when:** `target validate` green; decision logged ("scores before and after this pin are not comparable").
 
 #### P3-8 [Mac] Re-run anchors on the patched pin
-- **Depends on:** P3-7, P0-5.
+- **Depends on:** P3-7, and either P0-5 (self-hosted runner) **or** a manual Mac Mini session with Docker + Ollama.
 - **Do:** `uv run forge run targets/argus --models ollama/qwen2.5:3b,ollama/llama3.2:3b --seed 0` on the Mac.
 - **Done when:** `docs/results/<date>-patched-argus.md` has a before/after table against PR #3 and a list of new failure examples; learnings entry added.
 

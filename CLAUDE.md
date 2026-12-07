@@ -23,7 +23,9 @@ SLM Forge tests the AI inside a product, not the product: is this small local mo
 - Before the first commit in a session, set repo-local identity (global config may be Cursor Agent):
   `git config user.name "Abhishek Raj P"` and
   `git config user.email "47736087+abhi41289@users.noreply.github.com"`.
-- If a commit already landed with the wrong author on an agent branch you own, amend with `--reset-author` and `git push --force-with-lease` before asking for review.
+- If a wrong-author commit is already on an agent branch you own, fix it before review:
+  - **HEAD only:** `git commit --amend --reset-author --no-edit`, then `git push --force-with-lease`.
+  - **Not HEAD** (earlier commit on the branch): rebase with author rewrite, e.g. `git rebase -i <base> --exec 'git commit --amend --reset-author --no-edit'`, or `git filter-branch`/`git rebase` onto the first bad commit, then `git push --force-with-lease`. Do not amend HEAD alone and assume older commits are fixed.
 - PRs go to `abhi41289/SLMForge` via the ManagePullRequest tool with author `abhi41289` when the tool asks for an author.
 
 ## Commands

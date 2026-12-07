@@ -22,7 +22,7 @@ Only you can do these. Sorted by how hard they block the critical path.
 | **P0 critical** | **P3-4** | Apply `argus-fixes/0001` and `0002` to Skopaq-AI/skopaq, merge, send the merged SHA | P3-7 re-pin → P3-8/P3-9 → **M1** | Yes — no trustworthy patched re-run without this |
 | **P0 critical** | **P0-5** | Register Mac Mini as runner (`self-hosted, macOS, ollama`); set `MAC_RUNNER=on`; Docker 4 GB + Ollama + uv + Node 20 | Mac CI, P3-8 (or run P3-8 manually), P4-3/4/6, P3b-6/7 | Yes for live matrix; agents can still build harness offline |
 | High | **P0-4** | Branch protection on `main` (require PR + status checks; block force push) | Safer agent work | Soft |
-| High | **AI review secret** | Add repo secret `ANTHROPIC_API_KEY` (or `CLAUDE_CODE_OAUTH_TOKEN`) | Claude PR reviews fire | Soft — workflow already merged |
+| High | **AI review secret** | Add repo secret `ANTHROPIC_API_KEY` (workflow reads only this; see [ai-review.md](ai-review.md)) | Claude PR reviews fire | Soft — workflow already merged; missing key fails the `review` check |
 | Medium | **P0-6** | Ask TCS in writing about the open-source side project | Phase 7 / M5 only | No for private demo |
 | Medium | **P1-5** | Book first 3 validation conversations | Phase 5 schedule | Later |
 | Later | **P2b-4** | Held-out seeds on the Mac Mini only | Contamination guard when public | Later |
@@ -46,11 +46,15 @@ Each item is one PR against `main`. Agents work this list while you clear P3-4 /
 | 6 | **P2-6** | loan-form app 12 + 12 | Case count |
 | 7 | **P2-9** | admin-table 6 + 6 | Hits 30+30 |
 | 8 | **P3b-3..5, P3b-9, P3b-10** | Integrations, min evidence, budgets, "qualifies" | M2 reporting |
-| 9 | **P3-5, P3-6, P0-7, P2-8, P4-2** | Model meta, per-tier, LICENSES, title_contains, parity | Hardening |
-| 10 | **P1-3, P1-4** | Fresh-context design review; Promptfoo granularity decision | Design gate |
-| 11 | **P2-7, P2b-1..3, P3-11** | Login discovery; seeded fixtures; healer-guard proposal text | Quality / contamination |
+| 9 | **P3-6, P0-7, P2-8** | Per-tier, LICENSES, title_contains (offline Done when) | Hardening |
+| 10 | **P3-5** | Model meta code + stubbed tests offline; **Done when** needs a Mac manifest | Offline shipable; Mac validates |
+| 11 | **P1-3, P1-4** | Fresh-context design review; Promptfoo granularity decision | Design gate |
+| 12 | **P2-7** | Login discovery code + fake-bridge tests offline; Mac discovery check is a follow-up | Offline shipable; Mac validates |
+| 13 | **P2b-1..3, P3-11** | Seeded fixtures; healer-guard proposal text | Quality / contamination |
 
-After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a manual Mac session), **[Mac]** tasks: P3-8, P3-9, P3-12, P3b-6, P3b-7, P4-3, P4-4.
+**Not in the no-wait queue:** **P4-2** (parity on real rows) waits for the first live run’s raw rows + manifest. Those live under `/results/` (gitignored); the repo only has the summary in `docs/results/`. Transfer or re-export that data before starting P4-2.
+
+After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a manual Mac session), **[Mac]** tasks: P3-8, P3-9, P3-12, P3b-6, P3b-7, P4-3, P4-4, plus Mac validation for P3-5 / P2-7 and then P4-2 once raw rows exist.
 
 ## Needs you (blocking the critical path)
 | ID | What | Unblocks |
@@ -58,7 +62,7 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 | P3-4 | Apply `argus-fixes/0001` and `0002` to Skopaq-AI/skopaq and merge, or connect a GitHub account with push access there | P3-7 re-pin, P3-8 patched re-run, M1 |
 | P0-5 | Register the Mac Mini as a self-hosted runner (`self-hosted, macOS, ollama`), set `MAC_RUNNER=on` | Mac CI lane, P4-6 eval workflow, unattended P3-8 |
 | P0-4 | Branch protection on `main` | Safer agent work |
-| (secret) | `ANTHROPIC_API_KEY` for Claude PR review | Reviews on PRs |
+| (secret) | `ANTHROPIC_API_KEY` for Claude PR review (only secret the workflow reads) | Reviews on PRs |
 | P0-6 | Ask TCS in writing about the open-source side project | Phase 7 only |
 
 ## Milestones
@@ -103,7 +107,7 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 | P2-4 | Planted-bug taxonomy | agent | todo | |
 | P2-5 | shop-lite to 12 + 12 | agent | todo | |
 | P2-6 | loan-form app, 12 + 12 | agent | todo | |
-| P2-7 | Discovery behind login | agent | todo | |
+| P2-7 | Discovery behind login (offline code + fake bridge; Mac discovery follow-up) | agent | todo | |
 | P2-8 | `title_contains` assertion | agent | todo | |
 | P2-9 | admin-table app, 6 + 6 | agent | todo | |
 
@@ -122,7 +126,7 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 | P3-2 | First live run, 2 × 3B, $0 | Mac | done | PR #3, [results](results/2026-11-30-first-live-run.md) |
 | P3-3 | Argus fixes written (208 Argus tests pass) | agent | done | project files `argus-fixes/` |
 | P3-4 | **[you]** Land Argus fixes upstream | you | blocked: no push access to Skopaq-AI/skopaq from agents | |
-| P3-5 | Quant, context, temperature, digest per model | agent | todo | |
+| P3-5 | Quant, context, temperature, digest per model (offline stubs OK; Done when needs Mac manifest) | agent | todo | |
 | P3-6 | Per-tier model assignment | agent | todo | |
 | P3-7 | Re-pin Argus to the fixed commit | agent | todo (needs P3-4) | |
 | P3-8 | **[Mac]** Re-run anchors on patched pin | Mac | todo (needs P3-7, P0-5 or manual Mac run) | |
@@ -150,7 +154,7 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 | ID | Task | Owner | Status | Where |
 | --- | --- | --- | --- | --- |
 | P4-1 | Cases, DeepEval metrics, Promptfoo provider, parity test | agent | done | PR #5 |
-| P4-2 | Parity on real rows | agent | todo | |
+| P4-2 | Parity on real rows | agent | blocked: needs first-run rows + manifest (not in checkout; `/results/` gitignored) | |
 | P4-3 | **[Mac]** Real Promptfoo run | Mac | todo | |
 | P4-4 | **[Mac]** Real DeepEval run | Mac | todo | |
 | P4-5 | Remove `forge report` | agent | todo | |
@@ -173,8 +177,9 @@ In this order; each is one PR:
 3. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
 4. **P2-6** loan-form app, **P2-9** admin-table app.
 5. **P3b-3**, **P3b-4**, **P3b-5**, **P3b-9**, **P3b-10**.
-6. **P3-5**, **P3-6**, **P0-7**, **P2-8**, **P4-2**.
-7. **P1-3**, **P1-4**, **P2-7**, **P2b-1**, **P3-11**.
+6. **P3-6**, **P0-7**, **P2-8**; **P3-5** offline code (Mac validates Done when).
+7. **P1-3**, **P1-4**, **P2-7** offline + fake bridge (Mac discovery later), **P2b-1**, **P3-11**.
+Skip **P4-2** until first-run raw rows/manifest are available.
 
 ## Done log
 | Date | What | Where |
