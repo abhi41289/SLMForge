@@ -12,6 +12,9 @@ A running record of what we learned building SLM Forge and why the plan changed.
 - **The first live run cannot be turned into a recommendation.** 3 bug cases and 3 cosmetic cases per model, one trial, is below the floor. The honest output is `insufficient evidence (n=3 < 30)`, not "0 false heals, so it qualifies".
 - **pass^5 is a different question from the average.** A single lucky trial can clear the rate bar and still fail pass^5. Qualifying therefore requires `--repeat 5`.
 - **What still has to happen on the Mac, in order.** Land the Argus fixes (P3-4), register the runner (P0-5), re-run the anchors on the patched pin (P3-8), then `forge run targets/argus --models <candidates> --repeat 5` and `forge recommend targets/argus`. Until shop-lite, loan-form and admin-table reach 30 + 30 distinct heal cases, the verdict stays "insufficient evidence" even if every planted bug is caught.
+- **A leftover partial case is not the repeat count.** After 30 cases finish all 5 trials, one extra spec with a single trial no longer makes the verdict say "need 5 repeats". Below the floor, or on discovery (no floor), one unfinished fixture still blocks the verdict.
+- **An empty generation stays in the score.** `specs=[]` is one failed case for that fixture. A header that omits `count` is still counted through its spec rows.
+- **Promptfoo stores one directory per model and repeat** (`ollama_qwen2.5_3b-r5`). A repeat-5 config does not resume a leftover repeat-1 directory. DeepEval reads the same latest generation-call seconds as `forge recommend`, so an 800s generation fails the 600s budget in both places.
 
 **2026-12-03, PR review:** we chose Claude Code Action over PR-Agent because the repo depends on Playwright (`executor.py`, `browser` extra), so its review can judge Playwright test quality, and PR-Agent would need a separate OpenAI key.
 

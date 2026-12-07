@@ -37,5 +37,6 @@ def test_error_field_raises_except_for_execute() -> None:
 
 def test_timeout_is_an_error() -> None:
     c = BridgeClient(Bridge(command=[sys.executable, "-c", "import time; time.sleep(3)"], timeout_s=1), cwd=ROOT)
-    with pytest.raises(BridgeError, match="timed out"):
+    with pytest.raises(BridgeError, match="timed out") as caught:
         c.call({"op": "discover"})
+    assert caught.value.seconds >= 1

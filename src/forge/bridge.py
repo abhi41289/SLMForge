@@ -13,7 +13,11 @@ from forge.targets import Bridge
 
 
 class BridgeError(RuntimeError):
-    pass
+    """A bridge command failed. ``seconds`` is the wall time already spent."""
+
+    def __init__(self, message: str, *, seconds: float = 0.0) -> None:
+        super().__init__(message)
+        self.seconds = seconds
 
 
 @dataclass
@@ -67,18 +71,27 @@ class BridgeClient:
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
-            raise BridgeError(f"{request.get('op')} timed out after {self.config.timeout_s}s") from exc
+            raise BridgeError(
+                f"{request.get('op')} timed out after {self.config.timeout_s}s",
+                seconds=time.monotonic() - start,
+            ) from exc
         wall = time.monotonic() - start
         if proc.returncode != 0:
-            raise BridgeError(f"{request.get('op')} exited {proc.returncode}: {proc.stderr.strip()[-500:]}")
+            raise BridgeError(
+                f"{request.get('op')} exited {proc.returncode}: {proc.stderr.strip()[-500:]}",
+                seconds=wall,
+            )
         try:
             data = json.loads(_last_json_line(proc.stdout))
         except (ValueError, IndexError) as exc:
-            raise BridgeError(f"{request.get('op')} returned no JSON: {proc.stdout[-300:]!r}") from exc
+            raise BridgeError(f"{request.get('op')} returned no JSON: {proc.stdout[-300:]!r}", seconds=wall) from exc
         if not isinstance(data, dict):
-            raise BridgeError(f"{request.get('op')} returned {type(data).__name__}, expected object")
+            raise BridgeError(
+                f"{request.get('op')} returned {type(data).__name__}, expected object",
+                seconds=wall,
+            )
         if data.get("error") and request.get("op") != "execute":
-            raise BridgeError(f"{request.get('op')}: {data['error']}")
+            raise BridgeError(f"{request.get('op')}: {data['error']}", seconds=wall)
         usage = Usage.from_response(data, wall)
         self.spent_usd += usage.cost_usd
         return data, usage

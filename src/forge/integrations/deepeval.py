@@ -24,7 +24,16 @@ from deepeval.metrics import BaseMetric
 from deepeval.test_case import LLMTestCase
 
 from forge.aggregate import aggregate, evidence_count, format_verdict, qualifies
-from forge.cases import BUG_CATCH, DISCOVERY_COVERAGE, HEAL_SUCCESS, SPEC_EXECUTABILITY, EvalCase, load_run_cases
+from forge.cases import (
+    BUG_CATCH,
+    DISCOVERY_COVERAGE,
+    HEAL_SUCCESS,
+    SPEC_EXECUTABILITY,
+    EvalCase,
+    generation_call_seconds,
+    load_run_cases,
+)
+from forge.store import RunStore
 
 
 def to_test_case(case: EvalCase) -> LLMTestCase:
@@ -66,7 +75,11 @@ def load_test_cases(run_dir: str | Path, target_dir: str | Path) -> list[LLMTest
     manifest_path = run_dir / "manifest.json"
     if manifest_path.exists():
         repeat = int(json.loads(manifest_path.read_text(encoding="utf-8")).get("repeat") or 1)
-    return [to_test_case(case) for case in _with_intervals(cases, repeat=repeat, min_cases=target.min_cases)]
+    calls = generation_call_seconds(RunStore(run_dir.parent, run_dir.name).rows())
+    return [
+        to_test_case(case)
+        for case in _with_intervals(cases, repeat=repeat, min_cases=target.min_cases, call_latencies=calls)
+    ]
 
 
 def reliability_report(
@@ -77,9 +90,10 @@ def reliability_report(
     thresholds: dict[str, float],
     time_budget_s: dict[str, float],
     stages: list[str],
+    call_latencies: dict[tuple[str, str], list[float]] | None = None,
 ) -> str:
     """Aggregate table a ``deepeval test run`` can print after the per-case results."""
-    rows = aggregate(cases, repeat=repeat, min_cases=min_cases)
+    rows = aggregate(cases, repeat=repeat, min_cases=min_cases, call_latencies=call_latencies)
     models: list[str] = []
     for case in cases:
         if case.model not in models:
@@ -92,8 +106,17 @@ def reliability_report(
     return "\n".join(lines)
 
 
-def _with_intervals(cases: list[EvalCase], *, repeat: int, min_cases: dict[str, int]) -> list[EvalCase]:
-    rows = {(row.model, row.stage, row.metric): row for row in aggregate(cases, repeat=repeat, min_cases=min_cases)}
+def _with_intervals(
+    cases: list[EvalCase],
+    *,
+    repeat: int,
+    min_cases: dict[str, int],
+    call_latencies: dict[tuple[str, str], list[float]] | None = None,
+) -> list[EvalCase]:
+    rows = {
+        (row.model, row.stage, row.metric): row
+        for row in aggregate(cases, repeat=repeat, min_cases=min_cases, call_latencies=call_latencies)
+    }
     out: list[EvalCase] = []
     for case in cases:
         row = rows.get((case.model, case.stage, case.metric))

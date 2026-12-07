@@ -11,7 +11,7 @@ that Promptfoo loads by path, for example::
 
 Provider config keys: ``target`` (target directory), ``model`` (model tag), and optionally
 ``results`` (default ``results/promptfoo``). Test vars: ``fixture`` and ``stage``.
-Collection is resumable: re-running Promptfoo reuses rows already stored for that model.
+Collection is resumable: re-running Promptfoo reuses rows stored for that model and repeat count.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from forge.cases import (
     SPEC_EXECUTABILITY,
     EvalCase,
     cases_from_rows,
+    generation_call_seconds,
     summarize,
 )
 from forge.runner import RunConfig, Runner
@@ -63,8 +64,8 @@ def _run(
     fixture, stage = str(vars_["fixture"]), str(vars_["stage"])
     stages = ["discover", "generate"] if stage == "generate" else [stage]
     target = target or load_target(target_dir / "target.yaml")
-    store = RunStore(Path(config.get("results", "results/promptfoo")), _slug(model))
     repeat = int(config.get("repeat", 1))
+    store = RunStore(Path(config.get("results", "results/promptfoo")), _slug(f"{model}-r{repeat}"))
     runner = Runner(
         RunConfig(
             target=target,
@@ -94,9 +95,7 @@ def _run(
                 "min_cases": target.min_cases,
                 "time_budget_s": target.time_budget_s,
                 "repeat": repeat,
-                "generation_seconds": [
-                    float(row.get("usage", {}).get("seconds", 0.0)) for row in rows if row["case"] == "specs"
-                ],
+                "generation_seconds": generation_call_seconds(rows).get((model, "generate"), []),
                 "cases": [_case_dict(c) for c in cases],
             },
             ensure_ascii=False,

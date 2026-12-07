@@ -61,7 +61,9 @@ def cases_from_rows(
         if stage == "generate" and case == "specs":
             if row["outcome"] == "error":
                 out.append(_spec_case(row))  # a crashed generation is an error, not a silent skip
-            continue  # a successful header is counted through its spec rows
+            elif (row.get("detail") or {}).get("count") == 0:
+                out.append(_empty_generation(row))  # specs=[] must stay visible; an omitted count is not
+            continue  # a header with specs is counted through those spec rows
         key = keys.setdefault(row["fixture"], load_answer_key(fixtures_dir / row["fixture"]))
         if stage == "discover":
             out.append(_discover_case(row, key, thresholds.get("flow_recall", DEFAULT_FLOW_RECALL)))
@@ -139,6 +141,16 @@ def _spec_case(row: dict[str, Any]) -> EvalCase:
         output=json.dumps(spec, ensure_ascii=False),
         expected="a spec that runs and passes on the healthy app",
     )
+
+
+def _empty_generation(row: dict[str, Any]) -> EvalCase:
+    """A generation that returned no specs is one failed case for that fixture."""
+    detail = dict(row.get("detail") or {})
+    detail["error"] = "generated no specs"
+    failed = dict(row)
+    failed["outcome"] = "failed"
+    failed["detail"] = detail
+    return _spec_case(failed)
 
 
 def _heal_case(row: dict[str, Any]) -> EvalCase:

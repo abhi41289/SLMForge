@@ -100,6 +100,9 @@ def qualifies(
     Returns ``(qualifies, reasons)``. Reasons are ``insufficient evidence (...)`` lines,
     or the bars that were missed. True with an empty reason list means the model qualifies.
     """
+    # qualify_pass_hat is always pass^5. The label and the gate use that same k.
+    if qualify_k != QUALIFY_REPEATS:
+        qualify_k = QUALIFY_REPEATS
     wanted = STAGE_METRICS.get(stage, ())
     if not wanted:
         return False, ("insufficient evidence (n=0)",)
@@ -187,8 +190,14 @@ def _one(
         ident = f"{fixture}|{case_id}"
         pairs.extend((ident, trial.passed) for trial in trials)
     k = repeat if repeat > 0 else 1
-    observed = min((len(trials) for _, trials in scored_cases), default=0)
     n_complete = sum(1 for _, trials in scored_cases if len(trials) >= k)
+    floor = int(floors.get(metric, 0))
+    complete_lengths = [len(trials) for _, trials in scored_cases if len(trials) >= k]
+    # Once enough cases finish every trial, a leftover partial case does not reset the repeat count.
+    if floor and len(complete_lengths) >= floor:
+        observed = min(complete_lengths)
+    else:
+        observed = min((len(trials) for _, trials in scored_cases), default=0)
     phk = pass_hat_k(pairs, k)
     qualify_pass = pass_hat_k(pairs, QUALIFY_REPEATS)
     failed = ever_failed(pairs)
@@ -207,7 +216,6 @@ def _one(
     ]
     all_rows = [trial for trials in by_case.values() for trial in trials]
     error_rate = sum(1 for trial in all_rows if trial.outcome == "error") / len(all_rows) if all_rows else 0.0
-    floor = int(floors.get(metric, 0))
     evidence = "insufficient" if floor and n_complete < floor else "ok"
     case_p95 = percentile(latencies, 95)
     call_p95 = percentile(call_seconds, 95)

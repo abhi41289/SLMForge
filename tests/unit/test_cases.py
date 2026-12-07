@@ -5,7 +5,15 @@ from pathlib import Path
 import pytest
 
 from forge.bridge import BridgeClient
-from forge.cases import BUG_CATCH, HEAL_SUCCESS, SPEC_EXECUTABILITY, cases_from_rows, load_run_cases, summarize
+from forge.cases import (
+    BUG_CATCH,
+    HEAL_SUCCESS,
+    SPEC_EXECUTABILITY,
+    cases_from_rows,
+    generation_call_seconds,
+    load_run_cases,
+    summarize,
+)
 from forge.runner import RunConfig, Runner
 from forge.scoring import score_run
 from forge.store import RunStore
@@ -112,6 +120,37 @@ def test_generation_error_counts_and_a_successful_header_does_not() -> None:
     }
     generated = cases_from_rows([header, spec], ARGUS / "fixtures")
     assert [c.case for c in generated] == ["spec-000"]
+    omitted = {**header, "detail": {}}
+    assert [c.case for c in cases_from_rows([omitted, spec], ARGUS / "fixtures")] == ["spec-000"]
+
+
+def test_an_empty_generation_is_a_failed_case() -> None:
+    row = {
+        "model": "m",
+        "fixture": "shop-lite",
+        "stage": "generate",
+        "case": "specs",
+        "trial": 0,
+        "outcome": "ok",
+        "detail": {"count": 0},
+        "usage": {"seconds": 1},
+    }
+    cases = cases_from_rows([row], ARGUS / "fixtures")
+    assert len(cases) == 1
+    assert cases[0].case == "specs"
+    assert cases[0].passed is False and cases[0].score == 0.0
+    assert "no specs" in cases[0].reason
+
+
+def test_generation_seconds_keep_the_latest_attempt() -> None:
+    base = {"model": "m", "fixture": "shop", "stage": "generate", "case": "specs", "trial": 0}
+    calls = generation_call_seconds(
+        [
+            {**base, "outcome": "error", "usage": {"seconds": 0}},
+            {**base, "outcome": "error", "usage": {"seconds": 12.5}},
+        ]
+    )
+    assert calls[("m", "generate")] == [12.5]
 
 
 def test_load_run_cases_uses_target_thresholds(store: RunStore) -> None:

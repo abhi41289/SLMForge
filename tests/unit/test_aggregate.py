@@ -5,7 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from forge.aggregate import aggregate, format_verdict, qualifies
-from forge.cases import BUG_CATCH, HEAL_SUCCESS, SPEC_EXECUTABILITY, EvalCase
+from forge.cases import BUG_CATCH, DISCOVERY_COVERAGE, HEAL_SUCCESS, SPEC_EXECUTABILITY, EvalCase
 from forge.stats import wilson_interval
 
 
@@ -200,6 +200,84 @@ def test_qualification_uses_pass_5_when_more_trials_were_stored() -> None:
     ok, reasons = qualifies("m", "heal", rows, thresholds={"heal_success_rate": 0.66}, time_budget_s={})
     assert not ok and any("missing bug_catch" in reason for reason in reasons)
     assert not any("pass^5" in reason for reason in reasons)
+
+
+def test_a_partial_extra_case_does_not_cancel_a_complete_floor() -> None:
+    cases = [
+        _case(
+            stage="generate",
+            metric=SPEC_EXECUTABILITY,
+            case=f"spec-{i}",
+            trial=trial,
+            outcome="passed",
+            passed=True,
+            score=1.0,
+        )
+        for i in range(30)
+        for trial in range(5)
+    ]
+    cases.append(
+        _case(
+            stage="generate",
+            metric=SPEC_EXECUTABILITY,
+            case="spec-extra",
+            trial=0,
+            outcome="passed",
+            passed=True,
+            score=1.0,
+        )
+    )
+    rows = aggregate(cases, repeat=5, min_cases={"spec_executability": 30})
+    assert rows[0].n_complete == 30
+    assert rows[0].n_trials == 5
+    assert rows[0].evidence == "ok"
+    ok, reasons = qualifies(
+        "m",
+        "generate",
+        rows,
+        thresholds={"healthy_pass_rate": 0.6},
+        time_budget_s={"generate": 600.0},
+    )
+    assert ok and reasons == ()
+
+
+def test_a_partial_fixture_still_blocks_a_stage_without_a_floor() -> None:
+    cases = [
+        _case(
+            stage="discover",
+            metric=DISCOVERY_COVERAGE,
+            fixture="full",
+            case="flows",
+            trial=trial,
+            outcome="ok",
+            passed=True,
+            score=1.0,
+        )
+        for trial in range(5)
+    ]
+    cases.append(
+        _case(
+            stage="discover",
+            metric=DISCOVERY_COVERAGE,
+            fixture="partial",
+            case="flows",
+            trial=0,
+            outcome="ok",
+            passed=True,
+            score=1.0,
+        )
+    )
+    rows = aggregate(cases, repeat=5, min_cases={})
+    assert rows[0].n_trials == 1
+    ok, reasons = qualifies(
+        "m",
+        "discover",
+        rows,
+        thresholds={"flow_recall": 0.75},
+        time_budget_s={"discover": 300.0},
+    )
+    assert not ok
+    assert any("need 5 repeats" in reason for reason in reasons)
 
 
 def test_generation_call_latency_is_compared_with_the_budget() -> None:

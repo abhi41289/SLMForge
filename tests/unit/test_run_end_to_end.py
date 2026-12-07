@@ -1,6 +1,7 @@
 """forge run + forge report end to end, with the fake bridge and the real fixture server."""
 
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -146,7 +147,8 @@ def test_resume_keeps_or_refuses_the_stored_repeat(fake_target: Target, tmp_path
         ],
     )
     assert result.exit_code != 0
-    assert "repeat 3" in result.output
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "repeat 3" in plain
 
 
 def test_score_run_averages_every_discovery_trial() -> None:

@@ -137,7 +137,7 @@ class Runner:
                     {"op": "discover", "url": url, "models": env, "max_pages": self.c.target.max_pages}
                 )
             except BridgeError as exc:
-                self._row(model, name, "discover", "flows", "error", {"error": str(exc)}, Usage(), trial)
+                self._row(model, name, "discover", "flows", "error", {"error": str(exc)}, _usage(exc), trial)
                 return
             disc = {"flows": resp.get("flows", []), "discovery": resp.get("discovery", resp)}
             self._row(model, name, "discover", "flows", "ok", disc, usage, trial)
@@ -148,7 +148,7 @@ class Runner:
         try:
             gen, usage = self._call({"op": "generate", "discovery": disc.get("discovery"), "models": env})
         except BridgeError as exc:
-            self._row(model, name, "generate", "specs", "error", {"error": str(exc)}, Usage(), trial)
+            self._row(model, name, "generate", "specs", "error", {"error": str(exc)}, _usage(exc), trial)
             return
         specs: list[dict[str, Any]] = gen.get("specs", [])
         self._row(model, name, "generate", "specs", "ok", {"count": len(specs)}, usage, trial)
@@ -167,7 +167,7 @@ class Runner:
                 outcome = "passed" if res.get("status") == "passed" else "failed"
                 detail = {"spec": spec, "error": res.get("error")}
             except BridgeError as exc:
-                outcome, detail, usage = "error", {"spec": spec, "error": str(exc)}, Usage()
+                outcome, detail, usage = "error", {"spec": spec, "error": str(exc)}, _usage(exc)
             self._row(model, name, "generate", case, outcome, detail, usage, trial)
 
     def _heal(self, model: str, name: str, key: AnswerKey, trial: int) -> None:
@@ -201,7 +201,7 @@ class Runner:
                             "error": res.get("error"),
                         }
                     except BridgeError as exc:
-                        final, usage = "error", Usage()
+                        final, usage = "error", _usage(exc)
                         detail = {"kind": variant.kind, "variant": variant.id, "spec_id": spec_id, "error": str(exc)}
                     self._row(model, name, "heal", case, final, detail, usage, trial)
 
@@ -253,3 +253,8 @@ class Runner:
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _usage(exc: BridgeError) -> Usage:
+    """Keep the wall time a failed call already spent, so a timeout still counts toward p95."""
+    return Usage(seconds=exc.seconds)
