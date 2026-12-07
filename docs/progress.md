@@ -11,7 +11,7 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 - **CI:** hosted lane green (lint, types, unit 3.11/3.12, target validate, fixture self-test). Mac lane not registered yet.
 - **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 12 heal cases, 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed).
 - **PRs:** #1 to #8 all merged; this branch is P1-2.
-- **AI PR review:** Claude Code Action workflow added (`.github/workflows/claude-review.yml`); needs the `ANTHROPIC_API_KEY` secret. See [ai-review.md](ai-review.md).
+- **AI PR review:** Claude Code Action workflow added (`.github/workflows/claude-review.yml`). Without `ANTHROPIC_API_KEY` the job skips and stays green; with the key it reviews Cursor bot PRs (`allowed_bots: cursor`). See [ai-review.md](ai-review.md).
 
 ## Needs you (blocking the critical path)
 | ID | What | Unblocks |

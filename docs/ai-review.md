@@ -13,6 +13,8 @@ Add this in the repo under **Settings > Secrets and variables > Actions > New re
 
 - `ANTHROPIC_API_KEY`: an Anthropic API key.
 
+Without that secret the `review` job succeeds and skips the Claude step, so a missing key does not fail the PR. Cursor Cloud Agents open PRs as the `cursor` bot; the workflow sets `allowed_bots: cursor` so those PRs are reviewed once the key is present.
+
 Alternative: use a Claude subscription instead by running `claude setup-token` and storing the result as `CLAUDE_CODE_OAUTH_TOKEN`, then change the `anthropic_api_key` line in the workflow to use it.
 
 ## If you switch to PR-Agent
