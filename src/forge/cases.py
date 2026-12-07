@@ -7,6 +7,7 @@ which framework displays it.
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -58,7 +59,9 @@ def cases_from_rows(
     for row in latest_rows(rows):
         stage, case = row["stage"], row["case"]
         if stage == "generate" and case == "specs":
-            continue  # header row: count only, scored through its spec rows
+            if row["outcome"] == "error":
+                out.append(_spec_case(row))  # a crashed generation is an error, not a silent skip
+            continue  # a successful header is counted through its spec rows
         key = keys.setdefault(row["fixture"], load_answer_key(fixtures_dir / row["fixture"]))
         if stage == "discover":
             out.append(_discover_case(row, key, thresholds.get("flow_recall", DEFAULT_FLOW_RECALL)))
@@ -182,6 +185,18 @@ def summarize(cases: list[EvalCase]) -> dict[str, float]:
     if cases:
         out["error_rate"] = sum(1 for c in cases if c.outcome == "error") / len(cases)
     return out
+
+
+def generation_call_seconds(rows: list[dict[str, Any]]) -> dict[tuple[str, str], list[float]]:
+    """Seconds spent on the generation call itself, keyed by (model, stage).
+
+    Those rows are not distinct cases. The stage time budget still applies to them.
+    """
+    out: dict[tuple[str, str], list[float]] = defaultdict(list)
+    for row in latest_rows(rows):
+        if row["stage"] == "generate" and row["case"] == "specs":
+            out[(row["model"], "generate")].append(float(row.get("usage", {}).get("seconds", 0.0)))
+    return dict(out)
 
 
 def load_run_cases(run_dir: str | Path, target_dir: str | Path) -> list[EvalCase]:

@@ -103,6 +103,33 @@ def test_reliability_report_labels_thin_evidence(fake_target: Target, tmp_path: 
     assert "CI [" in discover.metadata["forge"]["reason"]
 
 
+def test_discovery_assertion_fails_when_a_later_trial_misses() -> None:
+    payload = {
+        "model": "m",
+        "thresholds": {"flow_recall": 0.75},
+        "min_cases": {},
+        "repeat": 2,
+        "cases": [
+            {
+                "model": "m",
+                "fixture": "shop",
+                "stage": "discover",
+                "case": "flows",
+                "trial": trial,
+                "outcome": "ok",
+                "metric": "discovery_coverage",
+                "score": 1.0 if trial == 0 else 0.0,
+                "passed": trial == 0,
+                "reason": "found 4/4 flows" if trial == 0 else "found 0/4 flows",
+            }
+            for trial in (0, 1)
+        ],
+    }
+    result = pf.discovery_coverage(json.dumps(payload))
+    assert result["pass"] is False
+    assert result["score"] == pytest.approx(0.5)
+
+
 def test_promptfoo_provider_reports_errors_instead_of_raising() -> None:
     config = {"config": {"target": "/nonexistent", "model": "m"}}
     out = pf.call_api("x", config, {"vars": {"fixture": "f", "stage": "heal"}})

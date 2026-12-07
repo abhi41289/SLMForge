@@ -22,7 +22,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from forge.aggregate import MetricAggregate, aggregate
+from forge.aggregate import MetricAggregate, aggregate, evidence_count
 from forge.bridge import BridgeClient
 from forge.cases import (
     BUG_CATCH,
@@ -94,6 +94,9 @@ def _run(
                 "min_cases": target.min_cases,
                 "time_budget_s": target.time_budget_s,
                 "repeat": repeat,
+                "generation_seconds": [
+                    float(row.get("usage", {}).get("seconds", 0.0)) for row in rows if row["case"] == "specs"
+                ],
                 "cases": [_case_dict(c) for c in cases],
             },
             ensure_ascii=False,
@@ -190,7 +193,9 @@ def _aggregates(data: dict[str, Any]) -> list[MetricAggregate]:
             )
         )
     floors = {str(k): int(v) for k, v in (data.get("min_cases") or {}).items()}
-    return aggregate(built, repeat=int(data.get("repeat") or 1), min_cases=floors)
+    seconds = [float(item) for item in data.get("generation_seconds") or []]
+    calls = {(str(data.get("model", "")), "generate"): seconds} if seconds else None
+    return aggregate(built, repeat=int(data.get("repeat") or 1), min_cases=floors, call_latencies=calls)
 
 
 def _with_aggregate(
@@ -201,7 +206,7 @@ def _with_aggregate(
         return result
     named = _named(row)
     if row.evidence != "ok":
-        reason = f"insufficient evidence (n={row.n_cases} < {row.min_cases})"
+        reason = f"insufficient evidence (n={evidence_count(row)} < {row.min_cases})"
         if findings:
             reason += "; findings, not a verdict: " + "; ".join(findings[:5])
         return {"pass": False, "score": row.rate, "reason": reason, "namedScores": named}
@@ -216,8 +221,20 @@ def discovery_coverage(output: Any, context: dict[str, Any] | None = None) -> Gr
     cases = _cases(data, DISCOVERY_COVERAGE)
     if not cases:
         return _not_applicable(DISCOVERY_COVERAGE)
-    c = cases[0]
-    result: GradingResult = {"pass": bool(c["passed"]), "score": float(c["score"]), "reason": str(c["reason"])}
+    scored = [c for c in cases if c.get("outcome") != "error"]
+    if len(scored) == 1:
+        result: GradingResult = {
+            "pass": bool(scored[0]["passed"]),
+            "score": float(scored[0]["score"]),
+            "reason": str(scored[0]["reason"]),
+        }
+    else:
+        score = sum(float(c["score"]) for c in scored) / len(scored) if scored else 0.0
+        result = {
+            "pass": bool(scored) and all(c["passed"] for c in scored),
+            "score": score,
+            "reason": f"discovery {score:.0%} across {len(scored)} trials",
+        }
     return _with_aggregate(result, data, DISCOVERY_COVERAGE)
 
 

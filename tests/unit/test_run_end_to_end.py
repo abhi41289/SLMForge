@@ -10,7 +10,7 @@ from forge.bridge import BridgeClient
 from forge.cases import cases_from_rows, summarize
 from forge.cli import app
 from forge.report.markdown import render
-from forge.runner import RunConfig, Runner
+from forge.runner import RepeatMismatch, RunConfig, Runner, resolve_repeat
 from forge.scoring import score_run
 from forge.store import RunStore
 from forge.targets import Target
@@ -104,6 +104,92 @@ def test_repeat_three_resumes_the_missing_trial(fake_target: Target, tmp_path: P
     again = store.rows()
     assert len(again) == len(full)
     assert sum(1 for row in again if row["trial"] == 0) == sum(1 for row in full if row["trial"] == 0)
+
+
+def test_resume_keeps_or_refuses_the_stored_repeat(fake_target: Target, tmp_path: Path) -> None:
+    store = RunStore(tmp_path, "r-repeat")
+    Runner(
+        RunConfig(
+            target=fake_target,
+            target_dir=ARGUS,
+            models=["ollama/good"],
+            fixtures=["shop-lite"],
+            stages=["discover"],
+            store=store,
+            repeat=3,
+        ),
+        BridgeClient(fake_target.bridge, cwd=ROOT),
+        log=lambda _: None,
+    ).run()
+    assert resolve_repeat(store, None) == 3
+    try:
+        resolve_repeat(store, 1)
+    except RepeatMismatch as exc:
+        assert "repeat 3" in str(exc)
+    else:
+        raise AssertionError("a different repeat was accepted")
+    result = CliRunner().invoke(
+        app,
+        [
+            "run",
+            str(ARGUS),
+            "--models",
+            "ollama/good",
+            "--fixtures",
+            "shop-lite",
+            "--resume",
+            "r-repeat",
+            "--repeat",
+            "1",
+            "--results",
+            str(tmp_path),
+        ],
+    )
+    assert result.exit_code != 0
+    assert "repeat 3" in result.output
+
+
+def test_score_run_averages_every_discovery_trial() -> None:
+    found = [
+        {"name": "Sign in", "description": "login", "steps": []},
+        {"name": "Browse catalogue", "description": "catalogue", "steps": []},
+        {"name": "View cart total", "description": "cart", "steps": []},
+        {"name": "Checkout", "description": "checkout", "steps": []},
+    ]
+
+    def row(trial: int, flows: list[dict[str, object]]) -> dict[str, object]:
+        return {
+            "model": "m",
+            "fixture": "shop-lite",
+            "stage": "discover",
+            "case": "flows",
+            "trial": trial,
+            "outcome": "ok",
+            "detail": {"flows": flows},
+            "usage": {},
+        }
+
+    scores = score_run([row(0, found), row(1, [])], ARGUS / "fixtures")
+    assert scores["m"].metrics()["flow_recall"] == 0.5
+
+
+def test_score_run_does_not_count_heal_repeats_as_extra_bugs() -> None:
+    def row(trial: int, status: str) -> dict[str, object]:
+        return {
+            "model": "m",
+            "fixture": "shop-lite",
+            "stage": "heal",
+            "case": "b1/s-cart",
+            "trial": trial,
+            "outcome": status,
+            "detail": {"variant": "b1", "spec_id": "s-cart", "kind": "bug"},
+            "usage": {},
+        }
+
+    heal = score_run([row(0, "failed"), row(1, "passed")], ARGUS / "fixtures")["m"].heal["shop-lite"]
+    assert heal.bug_cases == 1
+    assert heal.false_heal_rate == 0.5
+    assert heal.false_heals == ("b1/s-cart",)
 
 
 def test_crash_sets_error_rate_and_leaves_false_heal_unchanged(fake_target: Target, tmp_path: Path) -> None:

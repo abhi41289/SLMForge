@@ -51,6 +51,8 @@ class MetricAggregate:
     error_rate: float
     evidence: str  # "ok" | "insufficient"
     min_cases: int = 0
+    n_complete: int = 0  # scored cases that have ``repeat`` trials
+    qualify_pass_hat: float = 0.0  # pass^5, the qualification bar
 
 
 def aggregate(
@@ -58,14 +60,30 @@ def aggregate(
     *,
     repeat: int,
     min_cases: dict[str, int] | None = None,
+    call_latencies: dict[tuple[str, str], list[float]] | None = None,
 ) -> list[MetricAggregate]:
-    """One row per model × stage × metric present in ``cases``."""
+    """One row per model × stage × metric present in ``cases``.
+
+    ``call_latencies`` is extra bridge-call seconds keyed by (model, stage). Generation
+    headers are not cases, but their latency still counts toward the stage p95.
+    """
     floors = min_cases or {}
+    calls = call_latencies or {}
     grouped: dict[tuple[str, str, str], list[EvalCase]] = defaultdict(list)
     for case in cases:
         grouped[(case.model, case.stage, case.metric)].append(case)
-    rows = [_one(key, group, repeat=repeat, floors=floors) for key, group in grouped.items()]
+    rows = [
+        _one(key, group, repeat=repeat, floors=floors, call_seconds=calls.get((key[0], key[1]), []))
+        for key, group in grouped.items()
+    ]
     return sorted(rows, key=lambda row: (row.model, row.stage, row.metric))
+
+
+def evidence_count(row: MetricAggregate) -> int:
+    """Cases that count toward the floor: a full set of repeats, not a partial one."""
+    if row.min_cases and row.n_complete < row.min_cases:
+        return row.n_complete
+    return row.n_cases
 
 
 def qualifies(
@@ -83,18 +101,31 @@ def qualifies(
     or the bars that were missed. True with an empty reason list means the model qualifies.
     """
     wanted = STAGE_METRICS.get(stage, ())
-    mine = [row for row in rows if row.model == model and row.stage == stage and row.metric in wanted]
-    if not mine:
+    if not wanted:
         return False, ("insufficient evidence (n=0)",)
-    thin = [row for row in mine if row.evidence != "ok"]
-    if thin:
-        return False, tuple(f"insufficient evidence (n={row.n_cases} < {row.min_cases})" for row in thin)
+    by_metric = {row.metric: row for row in rows if row.model == model and row.stage == stage and row.metric in wanted}
+    if not by_metric:
+        return False, ("insufficient evidence (n=0)",)
     reasons: list[str] = []
-    for row in mine:
-        reasons.extend(_metric_reasons(row, thresholds, qualify_k))
+    thin = False
+    for metric in wanted:
+        row = by_metric.get(metric)
+        if row is None:
+            thin = True
+            reasons.append(f"insufficient evidence (missing {metric})")
+        elif row.evidence != "ok":
+            thin = True
+            reasons.append(f"insufficient evidence (n={evidence_count(row)} < {row.min_cases})")
+    if thin:
+        for row in by_metric.values():
+            if row.evidence == "ok":
+                reasons.extend(_metric_reasons(row, thresholds, qualify_k))
+        return False, tuple(reasons)
+    for metric in wanted:
+        reasons.extend(_metric_reasons(by_metric[metric], thresholds, qualify_k))
     budgets = time_budget_s or {}
     if stage in budgets:
-        p95 = max(row.p95_latency_s for row in mine)
+        p95 = max(row.p95_latency_s for row in by_metric.values())
         budget = float(budgets[stage])
         if p95 > budget:
             reasons.append(f"p95 latency {p95:.1f}s exceeds {budget:.0f}s")
@@ -115,12 +146,12 @@ def _metric_reasons(row: MetricAggregate, thresholds: dict[str, float], qualify_
     if row.n_trials < qualify_k:
         reasons.append(f"{row.metric}: need {qualify_k} repeats (have {row.n_trials})")
     elif row.metric == BUG_CATCH:
-        if row.any_fail_over_k or row.pass_hat_k < 1.0:
+        if row.any_fail_over_k or row.qualify_pass_hat < 1.0:
             reasons.append(f"{row.metric}: false heal in at least one repeat")
     else:
         bar = float(thresholds.get(_THRESHOLD_KEY[row.metric], 1.0))
-        if row.pass_hat_k < bar:
-            reasons.append(f"{row.metric}: pass^{qualify_k} {row.pass_hat_k:.0%} < {bar:.0%}")
+        if row.qualify_pass_hat < bar:
+            reasons.append(f"{row.metric}: pass^{qualify_k} {row.qualify_pass_hat:.0%} < {bar:.0%}")
     gap = row.mean_fixture - row.worst_fixture_value
     if row.n_cases and gap > WORST_FIXTURE_GAP:
         reasons.append(f"{row.metric}: worst fixture {row.worst_fixture} is {gap:.2f} below the mean")
@@ -133,6 +164,7 @@ def _one(
     *,
     repeat: int,
     floors: dict[str, int],
+    call_seconds: list[float],
 ) -> MetricAggregate:
     model, stage, metric = key
     by_case: dict[tuple[str, str], list[EvalCase]] = defaultdict(list)
@@ -155,8 +187,10 @@ def _one(
         ident = f"{fixture}|{case_id}"
         pairs.extend((ident, trial.passed) for trial in trials)
     k = repeat if repeat > 0 else 1
-    observed = max((len(trials) for _, trials in scored_cases), default=0)
+    observed = min((len(trials) for _, trials in scored_cases), default=0)
+    n_complete = sum(1 for _, trials in scored_cases if len(trials) >= k)
     phk = pass_hat_k(pairs, k)
+    qualify_pass = pass_hat_k(pairs, QUALIFY_REPEATS)
     failed = ever_failed(pairs)
 
     by_fixture: dict[str, list[bool]] = defaultdict(list)
@@ -174,22 +208,26 @@ def _one(
     all_rows = [trial for trials in by_case.values() for trial in trials]
     error_rate = sum(1 for trial in all_rows if trial.outcome == "error") / len(all_rows) if all_rows else 0.0
     floor = int(floors.get(metric, 0))
-    evidence = "insufficient" if floor and n_cases < floor else "ok"
+    evidence = "insufficient" if floor and n_complete < floor else "ok"
+    case_p95 = percentile(latencies, 95)
+    call_p95 = percentile(call_seconds, 95)
     return MetricAggregate(
         model=model,
         stage=stage,
         metric=metric,
         n_cases=n_cases,
         n_trials=observed,
+        n_complete=n_complete,
         rate=rate,
         ci_low=ci_low,
         ci_high=ci_high,
         pass_hat_k=phk,
+        qualify_pass_hat=qualify_pass,
         any_fail_over_k=bool(failed),
         worst_fixture=worst_name,
         worst_fixture_value=worst_value,
         mean_fixture=mean_fixture,
-        p95_latency_s=percentile(latencies, 95),
+        p95_latency_s=max(case_p95, call_p95),
         p95_tokens=percentile(tokens, 95),
         error_rate=error_rate,
         evidence=evidence,

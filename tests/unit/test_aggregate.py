@@ -5,7 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from forge.aggregate import aggregate, format_verdict, qualifies
-from forge.cases import BUG_CATCH, HEAL_SUCCESS, EvalCase
+from forge.cases import BUG_CATCH, HEAL_SUCCESS, SPEC_EXECUTABILITY, EvalCase
 from forge.stats import wilson_interval
 
 
@@ -163,6 +163,68 @@ def test_one_false_heal_disqualifies() -> None:
     # and a present bug_catch row with a false heal must be named.
     assert not ok
     assert any("false heal" in reason for reason in reasons)
+    assert any("missing heal_success" in reason for reason in reasons)
+
+
+def test_unfinished_repeats_do_not_meet_the_case_floor() -> None:
+    cases: list[EvalCase] = []
+    for i in range(30):
+        trials = range(5) if i == 0 else range(1)
+        for trial in trials:
+            cases.append(_case(case=f"b{i}/s", trial=trial, passed=True, outcome="failed"))
+            cases.append(_case(case=f"c{i}/s", trial=trial, metric=HEAL_SUCCESS, passed=True, outcome="passed"))
+    rows = aggregate(cases, repeat=5, min_cases={"bug_catch": 30, "heal_success": 30})
+    bug = next(row for row in rows if row.metric == BUG_CATCH)
+    assert bug.n_cases == 30 and bug.n_complete == 1 and bug.pass_hat_k == 1.0
+    ok, reasons = qualifies("m", "heal", rows, thresholds={"heal_success_rate": 0.66}, time_budget_s={"heal": 120})
+    assert not ok and any(reason.startswith("insufficient evidence") for reason in reasons)
+
+
+def test_qualification_uses_pass_5_when_more_trials_were_stored() -> None:
+    cases: list[EvalCase] = []
+    for i in range(30):
+        for trial in range(6):
+            flag = trial < 5
+            cases.append(
+                _case(
+                    case=f"c{i}/s",
+                    trial=trial,
+                    metric=HEAL_SUCCESS,
+                    passed=flag,
+                    score=1.0 if flag else 0.0,
+                    outcome="passed" if flag else "failed",
+                )
+            )
+    rows = aggregate(cases, repeat=6, min_cases={"heal_success": 30})
+    assert rows[0].pass_hat_k == 0.0 and rows[0].qualify_pass_hat == 1.0
+    ok, reasons = qualifies("m", "heal", rows, thresholds={"heal_success_rate": 0.66}, time_budget_s={})
+    assert not ok and any("missing bug_catch" in reason for reason in reasons)
+    assert not any("pass^5" in reason for reason in reasons)
+
+
+def test_generation_call_latency_is_compared_with_the_budget() -> None:
+    cases = [
+        _case(
+            stage="generate",
+            metric=SPEC_EXECUTABILITY,
+            case=f"spec-{i}",
+            trial=trial,
+            outcome="passed",
+            passed=True,
+            score=1.0,
+        )
+        for i in range(30)
+        for trial in range(5)
+    ]
+    floors = {"spec_executability": 30}
+    thresholds = {"healthy_pass_rate": 0.6}
+    budget = {"generate": 600.0}
+    slow = aggregate(cases, repeat=5, min_cases=floors, call_latencies={("m", "generate"): [800.0]})
+    ok, reasons = qualifies("m", "generate", slow, thresholds=thresholds, time_budget_s=budget)
+    assert not ok and any("p95 latency" in reason for reason in reasons)
+    fast = aggregate(cases, repeat=5, min_cases=floors, call_latencies={("m", "generate"): [1.0]})
+    ok, reasons = qualifies("m", "generate", fast, thresholds=thresholds, time_budget_s=budget)
+    assert ok and reasons == ()
 
 
 @given(st.lists(st.booleans(), min_size=1, max_size=30))

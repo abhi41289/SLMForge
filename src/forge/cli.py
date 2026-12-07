@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import typer
 
 from forge.aggregate import aggregate, format_verdict, qualifies
-from forge.answer_key import load_answer_key
+from forge.answer_key import fixture_hash, load_answer_key
 from forge.bridge import BridgeClient
-from forge.cases import cases_from_rows
+from forge.cases import cases_from_rows, generation_call_seconds
 from forge.report.markdown import render
-from forge.runner import RunConfig, Runner
+from forge.runner import RepeatMismatch, RunConfig, Runner, resolve_repeat
 from forge.scoring import score_run
 from forge.store import RunStore, new_run_id
-from forge.targets import STAGES, load_target
+from forge.targets import STAGES, Target, load_target
 
 app = typer.Typer(help="SLM Forge: evaluate small local models on real tasks.", no_args_is_help=True)
 target_app = typer.Typer(help="Work with app targets.", no_args_is_help=True)
@@ -27,6 +28,37 @@ RESULTS = Path("results")
 
 def _target_path(target: Path) -> Path:
     return target / "target.yaml" if target.is_dir() else target
+
+
+def heal_case_status(cosmetic: int, bug: int, need_cosmetic: int, need_bug: int) -> str:
+    """Each configured minimum is checked on its own. A zero minimum is already met."""
+    if cosmetic >= need_cosmetic and bug >= need_bug:
+        return "ok"
+    return f"insufficient; need {need_cosmetic} + {need_bug}"
+
+
+def _note_rescore(run_id: str, target: Target, manifest: dict[str, Any], fixtures_dir: Path) -> None:
+    """Say when a stored run was collected under a different target, pin, or fixture hash."""
+    notes: list[str] = []
+    stored = manifest.get("target")
+    stored_target = stored if isinstance(stored, dict) else {}
+    stored_name = stored_target.get("name")
+    if stored_name and stored_name != target.name:
+        notes.append(f"stored target {stored_name} is not {target.name}")
+    pin = stored_target.get("pin")
+    stored_pin = pin.get("commit") if isinstance(pin, dict) else None
+    current_pin = target.pin.commit if target.pin else None
+    if stored_pin and current_pin and stored_pin != current_pin:
+        notes.append("stored pin does not match the target pin")
+    fixtures = manifest.get("fixtures")
+    if isinstance(fixtures, dict):
+        for name, info in fixtures.items():
+            stored_hash = info.get("hash") if isinstance(info, dict) else None
+            fixture_dir = fixtures_dir / str(name)
+            if stored_hash and fixture_dir.is_dir() and stored_hash != fixture_hash(fixture_dir):
+                notes.append(f"fixture {name} changed since the run")
+    if notes:
+        typer.echo(f"{run_id}: rescore, not a verdict on the current target ({'; '.join(notes)})")
 
 
 @target_app.command("validate")
@@ -50,12 +82,7 @@ def target_validate(path: Path) -> None:
                 bug += len(variant.affects)
     need_cosmetic = int(target.min_cases.get("heal_success", 0))
     need_bug = int(target.min_cases.get("bug_catch", 0))
-    if need_cosmetic and need_bug and cosmetic >= need_cosmetic and bug >= need_bug:
-        heal_status = "ok"
-    elif need_cosmetic or need_bug:
-        heal_status = f"insufficient; need {need_cosmetic} + {need_bug}"
-    else:
-        heal_status = "ok"
+    heal_status = heal_case_status(cosmetic, bug, need_cosmetic, need_bug)
     typer.echo(f"heal cases: {cosmetic} cosmetic, {bug} bug ({heal_status})")
     typer.echo(f"ok: {target.name}@{target.version}, {len(target.stages)} stages")
 
@@ -69,21 +96,28 @@ def run(
     results: Path = typer.Option(RESULTS, help="Results directory"),
     resume: str = typer.Option("", help="Run id to resume"),
     seed: int = typer.Option(0),
-    repeat: int = typer.Option(1, "--repeat", min=1, help="Trials per case. pass^k needs 5 before a model qualifies."),
+    repeat: int | None = typer.Option(
+        None, "--repeat", min=1, help="Trials per case. Omit on resume to keep the stored count. pass^5 needs 5."
+    ),
 ) -> None:
     """Run each stage for each model on each fixture, and store the results."""
     path = _target_path(target)
     t = load_target(path)
     run_id = resume or new_run_id()
+    store = RunStore(results, run_id)
+    try:
+        repeat_count = resolve_repeat(store, repeat)
+    except RepeatMismatch as exc:
+        raise typer.BadParameter(str(exc)) from exc
     config = RunConfig(
         target=t,
         target_dir=path.parent,
         models=[m.strip() for m in models.split(",") if m.strip()],
         fixtures=[f.strip() for f in fixtures.split(",") if f.strip()] or t.fixtures,
         stages=[s.strip() for s in stages.split(",") if s.strip()],
-        store=RunStore(results, run_id),
+        store=store,
         seed=seed,
-        repeat=repeat,
+        repeat=repeat_count,
     )
     status = Runner(config, BridgeClient(t.bridge, cwd=Path.cwd()), log=typer.echo).run()
     typer.echo(f"run {run_id}: {status}")
@@ -122,8 +156,15 @@ def recommend(
     run_id = run_id or RunStore.latest(results)
     store = RunStore(results, run_id)
     manifest = store.read_manifest()
-    cases = cases_from_rows(store.rows(), path.parent / "fixtures", t.thresholds)
-    rows = aggregate(cases, repeat=int(manifest.get("repeat") or 1), min_cases=t.min_cases)
+    raw = store.rows()
+    cases = cases_from_rows(raw, path.parent / "fixtures", t.thresholds)
+    rows = aggregate(
+        cases,
+        repeat=int(manifest.get("repeat") or 1),
+        min_cases=t.min_cases,
+        call_latencies=generation_call_seconds(raw),
+    )
+    _note_rescore(run_id, t, manifest, path.parent / "fixtures")
     models = list(manifest.get("models") or [])
     for case in cases:
         if case.model not in models:

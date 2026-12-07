@@ -23,7 +23,7 @@ from typing import Any
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import LLMTestCase
 
-from forge.aggregate import aggregate, format_verdict, qualifies
+from forge.aggregate import aggregate, evidence_count, format_verdict, qualifies
 from forge.cases import BUG_CATCH, DISCOVERY_COVERAGE, HEAL_SUCCESS, SPEC_EXECUTABILITY, EvalCase, load_run_cases
 
 
@@ -101,9 +101,15 @@ def _with_intervals(cases: list[EvalCase], *, repeat: int, min_cases: dict[str, 
             out.append(case)
             continue
         if row.evidence != "ok":
-            reason = f"insufficient evidence (n={row.n_cases} < {row.min_cases}); {case.reason}"
+            reason = (
+                f"insufficient evidence (n={evidence_count(row)} < {row.min_cases}); "
+                f"p95 {row.p95_latency_s:.1f}s; {case.reason}"
+            )
         else:
-            reason = f"{case.reason}; CI [{row.ci_low:.3f}, {row.ci_high:.3f}] pass^{row.n_trials} {row.pass_hat_k:.0%}"
+            reason = (
+                f"{case.reason}; CI [{row.ci_low:.3f}, {row.ci_high:.3f}] "
+                f"pass^{row.n_trials} {row.pass_hat_k:.0%}; p95 {row.p95_latency_s:.1f}s"
+            )
         if row.error_rate:
             reason += f"; error_rate {row.error_rate:.0%}"
         out.append(replace(case, reason=reason))

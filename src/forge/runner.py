@@ -22,6 +22,26 @@ class BudgetExceeded(RuntimeError):
     pass
 
 
+class RepeatMismatch(RuntimeError):
+    pass
+
+
+def resolve_repeat(store: RunStore, requested: int | None) -> int:
+    """Repeat count for a run. An omitted resume keeps the stored count.
+
+    A new run with no request uses 1. An explicit count that disagrees with the
+    stored manifest is refused, so a resume cannot skip trials or relabel them.
+    """
+    if not store.manifest_path.exists():
+        return requested or 1
+    stored = int(store.read_manifest().get("repeat") or 1)
+    if requested is None:
+        return stored
+    if requested != stored:
+        raise RepeatMismatch(f"stored run used --repeat {stored}; resume with --repeat {stored} or omit --repeat")
+    return stored
+
+
 @dataclass
 class RunConfig:
     target: Target
@@ -46,6 +66,12 @@ class Runner:
     def run(self) -> str:
         t = self.c.target
         keys = {name: self._key(name) for name in self.c.fixtures}
+        if self.c.store.manifest_path.exists():
+            stored = int(self.c.store.read_manifest().get("repeat") or 1)
+            if self.c.repeat != stored:
+                raise RepeatMismatch(
+                    f"stored run used --repeat {stored}; resume with --repeat {stored} or omit --repeat"
+                )
         if not self.c.store.manifest_path.exists():
             self.c.store.write_manifest(
                 {

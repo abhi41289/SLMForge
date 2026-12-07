@@ -345,7 +345,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | P3b-2 | Aggregates module (CIs and tails per model × stage) | 3 h | done |
 | P3b-3 | Aggregates in DeepEval and Promptfoo output | 2 h | done |
 | P3b-4 | Minimum-evidence rule and "insufficient evidence" label | 1 h | done |
-| P3b-5 | Case-count check across fixtures (≥30 + 30) | 0.5 h | done |
+| P3b-5 | Case-count check across fixtures (≥30 + 30) | 0.5 h | blocked |
 | P3b-6 | **[Mac]** Verify candidate set v1 tags | 1 h | todo |
 | P3b-7 | **[Mac]** Candidate-set run: 4 models × k=5 | 1 h + Mac time | todo |
 | P3b-8 | Router and cascade policy run | 3 h | todo |

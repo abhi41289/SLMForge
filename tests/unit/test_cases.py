@@ -76,6 +76,44 @@ def test_error_rows_fail_but_are_not_false_heals() -> None:
     assert summary["error_rate"] == 1.0
 
 
+def test_generation_error_counts_and_a_successful_header_does_not() -> None:
+    discover = {
+        "model": "m",
+        "fixture": "shop-lite",
+        "stage": "discover",
+        "case": "flows",
+        "trial": 0,
+        "outcome": "ok",
+        "detail": {"flows": [{"name": "Sign in", "description": "login", "steps": []}]},
+        "usage": {},
+    }
+    crashed = {
+        "model": "m",
+        "fixture": "shop-lite",
+        "stage": "generate",
+        "case": "specs",
+        "trial": 0,
+        "outcome": "error",
+        "detail": {"error": "boom"},
+        "usage": {"seconds": 800},
+    }
+    cases = cases_from_rows([discover, crashed], ARGUS / "fixtures")
+    assert summarize(cases)["error_rate"] == pytest.approx(0.5)
+    header = {**crashed, "outcome": "ok", "detail": {"count": 1}}
+    spec = {
+        "model": "m",
+        "fixture": "shop-lite",
+        "stage": "generate",
+        "case": "spec-000",
+        "trial": 0,
+        "outcome": "passed",
+        "detail": {"spec": {"name": "cart", "steps": [{"action": "goto", "target": "/cart"}], "assertions": []}},
+        "usage": {"seconds": 1},
+    }
+    generated = cases_from_rows([header, spec], ARGUS / "fixtures")
+    assert [c.case for c in generated] == ["spec-000"]
+
+
 def test_load_run_cases_uses_target_thresholds(store: RunStore) -> None:
     cases = load_run_cases(store.dir, ARGUS)
     disc = {c.model: c for c in cases if c.stage == "discover"}

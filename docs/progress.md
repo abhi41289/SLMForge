@@ -99,7 +99,7 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 | P3b-2 | Aggregates module | done | `forge.aggregate` |
 | P3b-3 | Aggregates in DeepEval and Promptfoo | done | reason + `namedScores`; `reliability_report` |
 | P3b-4 | Minimum evidence rule | done | `target.yaml` `min_cases` |
-| P3b-5 | Case-count check | done | `forge target validate` prints the count and warns below 30 + 30 (live count is 3 + 3) |
+| P3b-5 | Case-count check | blocked | Checker prints the live count. The `ok` line waits on P2-5, P2-6 and P2-9 (now 3 + 3) |
 | P3b-6 | **[Mac]** Verify candidate set v1 | todo | |
 | P3b-7 | **[Mac]** Candidate-set run | todo | |
 | P3b-8 | Router and cascade policies | todo | |
@@ -139,7 +139,8 @@ The verdict code is ready. A model can be recommended only after this sequence:
 2. **[you] [Mac] P0-5** Register the self-hosted runner and set `MAC_RUNNER=on`.
 3. **[Mac] P3-8** `uv run forge run targets/argus --models ollama/qwen2.5:3b,ollama/llama3.2:3b --repeat 5 --seed 0`
 4. **[Mac]** `uv run forge recommend targets/argus`
-5. Grow fixtures to 30 cosmetic + 30 bug cases (P2-5, P2-6, P2-9) before treating any "qualifies" line as a ranking. Until then the command is supposed to say insufficient evidence.
+5. Grow fixtures to 30 cosmetic + 30 bug cases (P2-5, P2-6, P2-9). Until then the command is supposed to say insufficient evidence.
+6. After those fixtures exist, run the same `forge run --repeat 5` again, then `forge recommend`. Treat a `qualifies` line as a ranking only from that second run.
 
 ## Done log
 | Date | What | Where |

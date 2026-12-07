@@ -6,7 +6,7 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ## 2026-12-07: A recommendation is a verdict, and thin evidence is not a pass
 
-**What changed.** `forge run --repeat k` stores a trial index and can resume mid-trial. `forge recommend` (and the DeepEval and Promptfoo reasons) now say whether a model qualifies for a stage. Crashes are `error_rate` and no longer move the false-heal rate.
+**What changed.** `forge run --repeat k` stores a trial index and resumes at the stored repeat count. `forge recommend` is the stage verdict. DeepEval and Promptfoo reasons carry the Wilson interval, pass^k and p95 for one metric; an assertion there can pass while `forge recommend` rejects the model on another bar, such as pass^5 or latency. Crashes are `error_rate` and no longer move the false-heal rate.
 
 **Learnings.**
 - **The first live run cannot be turned into a recommendation.** 3 bug cases and 3 cosmetic cases per model, one trial, is below the floor. The honest output is `insufficient evidence (n=3 < 30)`, not "0 false heals, so it qualifies".
