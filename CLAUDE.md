@@ -25,7 +25,7 @@ SLM Forge tests the AI inside a product, not the product: is this small local mo
   `git config user.email "47736087+abhi41289@users.noreply.github.com"`.
 - If a wrong-author commit is already on an agent branch you own, fix it before review:
   - **HEAD only:** `git commit --amend --reset-author --no-edit`, then `git push --force-with-lease`.
-  - **Not HEAD** (earlier commit on the branch): rebase with author rewrite, e.g. `git rebase -i <base> --exec 'git commit --amend --reset-author --no-edit'`, or `git filter-branch`/`git rebase` onto the first bad commit, then `git push --force-with-lease`. Do not amend HEAD alone and assume older commits are fixed.
+  - **Earlier commits:** `git rebase -i <first-bad>^` (parent of the first bad commit, so that commit is replayed). Amend **only** wrong-author commits (`git commit --amend --reset-author --no-edit`); leave correct collaborator authors alone. Do not use a blanket `--exec` that rewrites every replayed commit. Keep agent branches linear; if the range has merge commits, do not drop them with a plain rebase—verify (or restore) any merge-only edits before `git push --force-with-lease`.
 - PRs go to `abhi41289/SLMForge` via the ManagePullRequest tool with author `abhi41289` when the tool asks for an author.
 
 ## Commands
