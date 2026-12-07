@@ -102,6 +102,67 @@ def test_resume_executes_specs_the_header_already_stored(fake_target: Target, tm
     assert sum(1 for row in again if row["stage"] == "generate" and row["case"] == "specs") == len(headers)
 
 
+def _write_rows(store: RunStore, rows: list[dict]) -> None:  # type: ignore[type-arg]
+    store.rows_path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+def test_resume_refuses_specs_with_no_fixture_address(fake_target: Target, tmp_path: Path) -> None:
+    store = _run(fake_target, tmp_path, ["ollama/good"])
+    saved_url = ""
+    kept: list[dict] = []  # type: ignore[type-arg]
+    for row in store.rows():
+        if row["stage"] == "generate" and str(row["case"]).startswith("spec-"):
+            continue
+        detail = json.loads(json.dumps(row["detail"]))
+        if row["stage"] == "generate" and row["case"] == "specs":
+            detail.pop("fixture_url", None)
+        if row["stage"] == "discover":
+            discovery = detail.get("discovery")
+            if isinstance(discovery, dict) and discovery.get("app_url"):
+                saved_url = str(discovery.pop("app_url"))
+        kept.append({**row, "detail": detail})
+    _write_rows(store, kept)
+    config = RunConfig(
+        target=fake_target,
+        target_dir=ARGUS,
+        models=["ollama/good"],
+        fixtures=["shop-lite"],
+        stages=["discover", "generate"],
+        store=store,
+    )
+    before = len(store.rows())
+    with pytest.raises(CollectionMismatch, match="fixture URL"):
+        Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
+    assert len(store.rows()) == before
+
+    restored: list[dict] = []  # type: ignore[type-arg]
+    for row in store.rows():
+        detail = json.loads(json.dumps(row["detail"]))
+        if row["stage"] == "discover" and saved_url:
+            discovery = detail.get("discovery")
+            if isinstance(discovery, dict):
+                discovery["app_url"] = saved_url
+        restored.append({**row, "detail": detail})
+    _write_rows(store, restored)
+    Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
+    resumed = [
+        row
+        for row in store.rows()
+        if row["stage"] == "generate" and str(row["case"]).startswith("spec-") and row["outcome"] == "passed"
+    ]
+    assert resumed
+
+    planned = [row for row in store.rows() if row["stage"] != "generate"]
+    _write_rows(store, planned)
+    Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
+    again = [
+        row
+        for row in store.rows()
+        if row["stage"] == "generate" and str(row["case"]).startswith("spec-") and row["outcome"] == "passed"
+    ]
+    assert again
+
+
 def test_resume_refuses_a_different_collection(fake_target: Target, tmp_path: Path) -> None:
     store = _run(fake_target, tmp_path, ["ollama/good"])
     config = RunConfig(
@@ -155,6 +216,18 @@ def test_retarget_rewrites_only_navigation() -> None:
     assert moved["steps"][0]["target"] == "http://new:2/cart.html"
     assert moved["steps"][1]["target"] == "#cart-total"
     assert moved["assertions"][0]["expected"] == "see http://old:1/cart.html"
+    longer = _retarget_spec(
+        {"steps": [{"action": "goto", "target": "http://127.0.0.1:40001/page"}]},
+        "http://127.0.0.1:4000",
+        "http://127.0.0.1:9",
+    )
+    assert longer["steps"][0]["target"] == "http://127.0.0.1:40001/page"
+    same = _retarget_spec(
+        {"steps": [{"action": "goto", "target": "http://127.0.0.1:4000/cart"}]},
+        "http://127.0.0.1:4000",
+        "http://127.0.0.1:9",
+    )
+    assert same["steps"][0]["target"] == "http://127.0.0.1:9/cart"
 
 
 def test_budget_stops_the_run(fake_target: Target, tmp_path: Path) -> None:
