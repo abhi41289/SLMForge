@@ -158,8 +158,17 @@ class Runner:
                 self._row(model, name, "generate", "specs", "error", {"error": str(exc)}, _usage(exc), trial)
                 return
             specs = list(gen.get("specs") or [])
-            # The header keeps the payloads so a later resume can finish specs that were not executed.
-            self._row(model, name, "generate", "specs", "ok", {"count": len(specs), "specs": specs}, usage, trial)
+            # The header keeps the payloads and the fixture URL so a later resume can finish specs.
+            self._row(
+                model,
+                name,
+                "generate",
+                "specs",
+                "ok",
+                {"count": len(specs), "specs": specs, "fixture_url": url},
+                usage,
+                trial,
+            )
         else:
             stored_specs = header.get("specs")
             if isinstance(stored_specs, list):
@@ -175,13 +184,10 @@ class Runner:
                         f"so spec-{missing[0]:03d} cannot be resumed. Start a new run."
                     )
                 specs = []
-        stored_url = ""
-        discovery = disc.get("discovery") if isinstance(disc, dict) else None
-        if header is not None and isinstance(discovery, dict):
-            stored_url = str(discovery.get("app_url") or "")
+        stored_url = str(header.get("fixture_url") or "") if header is not None else ""
         for i, spec in enumerate(specs):
             if stored_url and stored_url != url and isinstance(spec, dict):
-                spec = _retarget(spec, stored_url, url)
+                spec = _retarget_spec(spec, stored_url, url)
             case = f"spec-{i:03d}"
             if self._is_done(model, name, "generate", case, trial):
                 continue
@@ -247,11 +253,13 @@ class Runner:
         stored_target = raw_target if isinstance(raw_target, dict) else {}
         raw_pin = stored_target.get("pin")
         pin = raw_pin if isinstance(raw_pin, dict) else {}
-        stored_pin = pin.get("commit")
+        stored_pin = pin.get("commit") or None
         current_pin = self.c.target.pin.commit if self.c.target.pin else None
-        if stored_pin and current_pin and stored_pin != current_pin:
+        if stored_pin != current_pin:
+            stored_label = str(stored_pin)[:7] if stored_pin else "no pin"
+            current_label = current_pin[:7] if current_pin else "no pin"
             raise CollectionMismatch(
-                f"stored run pinned {str(stored_pin)[:7]}; this target is {current_pin[:7]}. Start a new run."
+                f"stored run pin is {stored_label}; this target is {current_label}. Start a new run."
             )
         stored_seed = int(manifest.get("seed") or 0)
         if stored_seed != self.c.seed:
@@ -313,15 +321,28 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def _retarget(value: Any, old: str, new: str) -> Any:
-    """Point a stored spec at the fixture server for this resume."""
-    if isinstance(value, str):
-        return value.replace(old, new)
-    if isinstance(value, list):
-        return [_retarget(item, old, new) for item in value]
-    if isinstance(value, dict):
-        return {key: _retarget(item, old, new) for key, item in value.items()}
-    return value
+def _retarget_spec(spec: dict[str, Any], old: str, new: str) -> dict[str, Any]:
+    """Point stored navigation at the fixture server for this resume.
+
+    Only a ``goto`` target or ``start_url`` that begins with the old server is rewritten.
+    Assertion text and other fields stay as the model wrote them.
+    """
+    out = dict(spec)
+    start = out.get("start_url")
+    if isinstance(start, str) and start.startswith(old):
+        out["start_url"] = new + start[len(old) :]
+    steps: list[Any] = []
+    for step in out.get("steps") or []:
+        if not isinstance(step, dict):
+            steps.append(step)
+            continue
+        step = dict(step)
+        target = step.get("target")
+        if step.get("action") == "goto" and isinstance(target, str) and target.startswith(old):
+            step["target"] = new + target[len(old) :]
+        steps.append(step)
+    out["steps"] = steps
+    return out
 
 
 def _usage(exc: BridgeError) -> Usage:

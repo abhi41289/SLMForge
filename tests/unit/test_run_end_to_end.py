@@ -12,7 +12,7 @@ from forge.bridge import BridgeClient
 from forge.cases import cases_from_rows, summarize
 from forge.cli import app
 from forge.report.markdown import render
-from forge.runner import CollectionMismatch, RepeatMismatch, RunConfig, Runner, resolve_repeat
+from forge.runner import CollectionMismatch, RepeatMismatch, RunConfig, Runner, _retarget_spec, resolve_repeat
 from forge.scoring import score_run
 from forge.store import RunStore
 from forge.targets import Target
@@ -80,6 +80,7 @@ def test_resume_executes_specs_the_header_already_stored(fake_target: Target, tm
     rows = store.rows()
     headers = [row for row in rows if row["stage"] == "generate" and row["case"] == "specs"]
     assert headers and isinstance(headers[0]["detail"].get("specs"), list)
+    assert str(headers[0]["detail"].get("fixture_url", "")).startswith("http")
     kept = [row for row in rows if not (row["stage"] == "generate" and str(row["case"]).startswith("spec-"))]
     store.rows_path.write_text("".join(json.dumps(row) + "\n" for row in kept), encoding="utf-8")
     config = RunConfig(
@@ -112,6 +113,7 @@ def test_resume_refuses_a_different_collection(fake_target: Target, tmp_path: Pa
         store=store,
     )
     manifest = json.loads(store.manifest_path.read_text(encoding="utf-8"))
+    original_hash = manifest["fixtures"]["shop-lite"]["hash"]
     manifest["seed"] = 4
     store.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(CollectionMismatch, match="seed"):
@@ -121,6 +123,38 @@ def test_resume_refuses_a_different_collection(fake_target: Target, tmp_path: Pa
     store.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(CollectionMismatch, match="shop-lite"):
         Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None).run()
+    manifest["fixtures"]["shop-lite"]["hash"] = original_hash
+    manifest["target"]["pin"] = None
+    store.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    unpinned = fake_target.model_copy(update={"pin": None})
+    open_config = RunConfig(
+        target=unpinned,
+        target_dir=ARGUS,
+        models=["ollama/good"],
+        fixtures=["shop-lite"],
+        stages=["discover"],
+        store=store,
+    )
+    Runner(open_config, BridgeClient(unpinned.bridge, cwd=ROOT), log=lambda _: None)._refuse_incompatible_resume()
+    with pytest.raises(CollectionMismatch, match="no pin"):
+        Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=lambda _: None)._refuse_incompatible_resume()
+
+
+def test_retarget_rewrites_only_navigation() -> None:
+    spec = {
+        "name": "cart",
+        "start_url": "http://old:1/cart.html",
+        "steps": [
+            {"action": "goto", "target": "http://old:1/cart.html"},
+            {"action": "click", "target": "#cart-total"},
+        ],
+        "assertions": [{"type": "text_contains", "target": "#cart-total", "expected": "see http://old:1/cart.html"}],
+    }
+    moved = _retarget_spec(spec, "http://old:1", "http://new:2")
+    assert moved["start_url"] == "http://new:2/cart.html"
+    assert moved["steps"][0]["target"] == "http://new:2/cart.html"
+    assert moved["steps"][1]["target"] == "#cart-total"
+    assert moved["assertions"][0]["expected"] == "see http://old:1/cart.html"
 
 
 def test_budget_stops_the_run(fake_target: Target, tmp_path: Path) -> None:
