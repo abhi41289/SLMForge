@@ -77,7 +77,7 @@ class Runner:
         except BudgetExceeded as exc:
             status = f"stopped: {exc}"
             self.log(status)
-        self.c.store.update_manifest(finished_at=_now(), status=status, spent_usd=round(self.bridge.spent_usd, 4))
+        self.c.store.update_manifest(finished_at=_now(), status=status, spent_usd=self.bridge.spent_usd)
         return status
 
     # ------------------------------------------------------------------
@@ -181,7 +181,7 @@ class Runner:
             return self.bridge.call(request)
         finally:
             # Checkpoint spend after every call (failed ones too), so an interrupted run resumes with it.
-            self.c.store.update_manifest(spent_usd=round(self.bridge.spent_usd, 4))
+            self.c.store.update_manifest(spent_usd=self.bridge.spent_usd)
 
     def _stored_detail(self, model: str, fixture: str, stage: str, case: str) -> dict[str, Any] | None:
         if not self._is_done(model, fixture, stage, case):

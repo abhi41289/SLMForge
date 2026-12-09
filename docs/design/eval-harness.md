@@ -101,7 +101,7 @@ One process per call. The client (`forge.bridge.BridgeClient`) writes one JSON o
 
 **Errors.** Any of these raise `BridgeError` and produce an `error` row, never a dropped case: non-zero exit, timeout, no JSON line, JSON that isn't an object, or a non-empty `error` field on any op except `execute` (where `error` is the test failure message). Setup failure aborts the run before any row is written.
 
-**Budget.** Before each call, if `spent_usd ≥ budget_usd`, the run stops and the manifest status says why. Already-written rows stay valid. The runner writes `spent_usd` to the manifest after every call (failed calls too), and a resumed run starts from it, so the budget covers the whole run, not each resume, even after an interrupt.
+**Budget.** Before each call, if `spent_usd ≥ budget_usd`, the run stops and the manifest status says why. Already-written rows stay valid. The runner writes `spent_usd` to the manifest after every call (failed calls too), and a resumed run starts from it, so the budget covers the whole run, not each resume, even after an interrupt. The budget's scope is one results directory (`run_id`); the Promptfoo provider shares one directory per model across cells, so give each evaluation its own `results:` directory (gap G26). `spent_usd` is stored unrounded and rounded only for display.
 
 ## 6. Answer-key schema (`fixtures/<name>/answer_key.yaml`)
 

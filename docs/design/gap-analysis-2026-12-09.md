@@ -58,6 +58,7 @@ The harness is further along than the Phase 1 plan suggests. The collector, stor
 | G23 | Resume doesn't retry an `error` row for a generated spec when the generate header succeeded (found in PR review) | Re-execute stored specs whose latest row is `error` | P3-14 |
 | G24 | Usage from a failed paid call reaches `spent_usd` but not its `error` row, so cost per success understates paid errors | `BridgeError` carries usage; runner writes it on the error row | *new*, with P3-14 |
 | G25 | After a budget stop, resume can mark the run `complete` once the generate header exists, even if spec rows are missing; Promptfoo grades a partial heal cell without saying cases are missing | Runner checks expected rows before `complete`; provider carries the stop status | *new*, with P3-14 |
+| G26 | Budget scope is one results directory. The Promptfoo provider stores every cell for a model under `results/promptfoo/<model>`, so later cells and later evaluations sharing that directory inherit its `spent_usd` | Bind the spend ledger to an evaluation id; until then use a fresh `results:` directory per evaluation. Local models cost 0, so only the cloud reference run is affected | *new*, with P3-14 |
 | G18 | `min_cases` and `time_budget_s` are not in the target schema | Add fields with defaults | P3b-4, P3b-9 |
 
 ### Low: process

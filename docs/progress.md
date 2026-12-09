@@ -142,7 +142,7 @@ Gap list with evidence: [design/gap-analysis-2026-12-09.md](design/gap-analysis-
 ## Done log
 | Date | What | Where |
 | --- | --- | --- |
-| 9 Dec | Gap analysis (25 gaps); eval-harness v2 (schemas, formulas, aggregation, report sections); `forge.aggregate` (Wilson on distinct cases, pass^k, worst fixture, evidence, call-level p50/p95, error rate); `latest_rows` keys on trial | PR #14 |
+| 9 Dec | Gap analysis (26 gaps); eval-harness v2 (schemas, formulas, aggregation, report sections); `forge.aggregate` (Wilson on distinct cases, pass^k, worst fixture, evidence, call-level p50/p95, error rate); `latest_rows` keys on trial | PR #14 |
 | 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | this PR |
 | 1 Dec | Roadmap rewritten with task IDs, acceptance criteria, metric rationale, dependency graph, risks and an optional heavier-models phase; progress tracker restructured | prior PR |
 | 30 Nov | README rewritten for public: CI job table, requirements, scope and limits | PR #8 |
