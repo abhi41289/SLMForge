@@ -48,7 +48,7 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 ### Phase 1: Design
 | ID | Task | Status | Where |
 | --- | --- | --- | --- |
-| P1-1 | Design docs (harness, integrations, rigor, runners); eval-harness v2 with full schemas and formulas | done | `docs/design/`, P1-1b PR |
+| P1-1 | Design docs (harness, integrations, rigor, runners); eval-harness v2 with full schemas and formulas | done | `docs/design/`, PR #14 |
 | P1-2 | Result row and manifest schema v1 | done | PR #10 |
 | P1-6 | `run_id` on rows (gap G13) | todo | |
 | P1-3 | Fresh-context review | todo | |
@@ -88,7 +88,7 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 | P3-7 | Re-pin Argus to the fixed commit | todo (needs P3-4) | |
 | P3-8 | **[Mac]** Re-run anchors on patched pin | todo (needs P3-7, P0-5 or manual run) | |
 | P3-9 | **[Mac]** Determinism check | todo | |
-| P3-10 | `error_rate` metric | in progress: in `cases.summarize` and `forge.aggregate`; integrations not yet | P1-1b PR |
+| P3-10 | `error_rate` metric | in progress: in `cases.summarize` and `forge.aggregate`; integrations not yet | PR #14 |
 | P3-11 | Argus healer-guard proposal text | todo | |
 | P3-12 | **[Mac]** One cloud reference run | todo | |
 | P3-13 | Heal initial-status guard (gap G5, decision D3) | todo | |
@@ -99,9 +99,9 @@ Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = n
 | --- | --- | --- | --- |
 | P3b-0 | `forge.stats` | done | PR #5 |
 | P3b-1 | `--repeat k` with trial index | todo | |
-| P3b-2 | Aggregates module | done (`forge.aggregate`; trial-aware, waits on P3b-1 for real repeats) | P1-1b PR |
+| P3b-2 | Aggregates module | done (`forge.aggregate`; trial-aware, waits on P3b-1 for real repeats) | PR #14 |
 | P3b-3 | Aggregates in DeepEval and Promptfoo | todo | |
-| P3b-4 | Minimum evidence rule | in progress: evidence label in `forge.aggregate`; `min_cases` not yet in target.yaml | P1-1b PR |
+| P3b-4 | Minimum evidence rule | in progress: evidence label in `forge.aggregate`; `min_cases` not yet in target.yaml | PR #14 |
 | P3b-5 | Case-count check | todo | |
 | P3b-6 | **[Mac]** Verify candidate set v1 | todo | |
 | P3b-7 | **[Mac]** Candidate-set run | todo | |
@@ -142,7 +142,7 @@ Gap list with evidence: [design/gap-analysis-2026-12-09.md](design/gap-analysis-
 ## Done log
 | Date | What | Where |
 | --- | --- | --- |
-| 9 Dec | Gap analysis (22 gaps); eval-harness v2 (schemas, formulas, aggregation, report sections); `forge.aggregate` (Wilson on distinct cases, pass^k, worst fixture, evidence, call-level p50/p95, error rate); `latest_rows` keys on trial | P1-1b PR |
+| 9 Dec | Gap analysis (22 gaps); eval-harness v2 (schemas, formulas, aggregation, report sections); `forge.aggregate` (Wilson on distinct cases, pass^k, worst fixture, evidence, call-level p50/p95, error rate); `latest_rows` keys on trial | PR #14 |
 | 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | this PR |
 | 1 Dec | Roadmap rewritten with task IDs, acceptance criteria, metric rationale, dependency graph, risks and an optional heavier-models phase; progress tracker restructured | prior PR |
 | 30 Nov | README rewritten for public: CI job table, requirements, scope and limits | PR #8 |
