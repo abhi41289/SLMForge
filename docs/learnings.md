@@ -6,6 +6,18 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 **2026-12-03, PR review:** we chose Claude Code Action over PR-Agent because the repo depends on Playwright (`executor.py`, `browser` extra), so its review can judge Playwright test quality, and PR-Agent would need a separate OpenAI key.
 
+## 2026-12-09: Gap analysis of the harness
+
+Full list: [design/gap-analysis-2026-12-09.md](design/gap-analysis-2026-12-09.md). Design: [design/eval-harness.md](design/eval-harness.md) v2.
+
+**Learnings.**
+1. **The weak spots were edge cases, not missing modules.** Collector, store, metrics and integrations all existed. What would mislead a reader: rates that return 0% when there is no data (llama3.2:3b's "0% valid specs" from writing zero specs), and crashed bug cases counted as caught, which flatters the false-heal rate.
+2. **Two code paths computed the "same" metric differently** (per-fixture mean vs pooled). They only agreed because heal ran on one fixture. Writing every formula in one design doc exposed it.
+3. **The generate call's usage and errors lived on a header row no integration reads.** A crashed generate call would vanish. Call-level aggregates now read raw rows.
+4. **Repeats need the trial in every key.** `latest_rows` would have collapsed k trials into one; fixed before `--repeat` lands.
+
+**Effect.** New `forge.aggregate` applies the proposed rules without changing any existing score; decisions D1 to D5 are logged as proposed for the P1-3 review.
+
 ## 2026-12-01: Count cases per model, and write tasks an agent can finish
 
 **What changed.** The roadmap now has a task ID, files, acceptance criteria and tests for every build step, a metric rationale section, a dependency graph and an optional phase for heavier models on rented or hosted compute ([roadmap.md](roadmap.md)). [progress.md](progress.md) tracks the same IDs.

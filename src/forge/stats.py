@@ -14,10 +14,22 @@ def wilson_interval(successes: int, total: int, z: float = 1.96) -> tuple[float,
     """95% Wilson score interval for a proportion. (0, 1) when there is no data."""
     if total <= 0:
         return (0.0, 1.0)
-    p = successes / total
-    denom = 1 + z * z / total
-    centre = (p + z * z / (2 * total)) / denom
-    half = z * math.sqrt(p * (1 - p) / total + z * z / (4 * total * total)) / denom
+    return wilson_interval_p(successes / total, total, z)
+
+
+def wilson_interval_p(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson interval for an observed proportion ``p`` over ``n`` independent cases.
+
+    Used when trials are pooled into a rate but the sample size is the number of distinct
+    cases (repeats are not independent). ``(0, 1)`` when ``n <= 0``.
+
+    centre = (p + z²/2n) / (1 + z²/n);  half = z·sqrt(p(1-p)/n + z²/4n²) / (1 + z²/n)
+    """
+    if n <= 0:
+        return (0.0, 1.0)
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(max(0.0, p * (1 - p)) / n + z * z / (4 * n * n)) / denom
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
