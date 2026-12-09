@@ -23,6 +23,10 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Cloud Agent / Cursor pushes are GitHub App bots; without this the job fails with
+          # "Workflow initiated by non-human actor: cursor". Prefer an explicit name over '*'
+          # on this public repo (see anthropics/claude-code-action docs/security.md).
+          allowed_bots: cursor
           prompt: |
             Review this pull request. Focus on Playwright test quality: brittle selectors (prefer getByRole/getByTestId), arbitrary waits instead of auto-waiting/expect polling, flakiness sources, fixture and page-object structure, test isolation. Also flag real bugs. Be concise; skip style nits.
           claude_args: "--max-turns 5"

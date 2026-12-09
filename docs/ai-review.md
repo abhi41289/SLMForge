@@ -13,7 +13,10 @@ Add this in the repo under **Settings > Secrets and variables > Actions > New re
 
 - `ANTHROPIC_API_KEY`: an Anthropic API key.
 
-Alternative: use a Claude subscription instead by running `claude setup-token` and storing the result as `CLAUDE_CODE_OAUTH_TOKEN`, then change the `anthropic_api_key` line in the workflow to use it.
+The workflow (`.github/workflows/claude-review.yml`) reads **only** `secrets.ANTHROPIC_API_KEY`. Do not rely on `CLAUDE_CODE_OAUTH_TOKEN` unless that workflow is changed to pass it. Without `ANTHROPIC_API_KEY`, the `review` job fails.
+
+## Cursor / Cloud Agent pushes
+Pushes from Cursor Cloud Agents arrive as the GitHub App actor `cursor` (type Bot). The workflow sets `allowed_bots: cursor` so those PR syncs can run the review. Do not set `allowed_bots: '*'` on this public repo.
 
 ## If you switch to PR-Agent
 The earlier option (`qodo-ai/pr-agent`, needs `OPENAI_KEY`) is not installed. If you want it instead, its config can point at other providers, including a local Ollama server. Remove `claude-review.yml` when you switch so there are not two reviews per PR.
