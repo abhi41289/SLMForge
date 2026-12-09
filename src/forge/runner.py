@@ -177,7 +177,11 @@ class Runner:
     def _call(self, request: dict[str, Any]) -> tuple[dict[str, Any], Usage]:
         if self.bridge.spent_usd >= self.c.target.budget_usd:
             raise BudgetExceeded(f"budget ${self.c.target.budget_usd:.2f} reached")
-        return self.bridge.call(request)
+        try:
+            return self.bridge.call(request)
+        finally:
+            # Checkpoint spend after every call (failed ones too), so an interrupted run resumes with it.
+            self.c.store.update_manifest(spent_usd=round(self.bridge.spent_usd, 4))
 
     def _stored_detail(self, model: str, fixture: str, stage: str, case: str) -> dict[str, Any] | None:
         if not self._is_done(model, fixture, stage, case):

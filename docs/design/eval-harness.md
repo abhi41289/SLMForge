@@ -101,7 +101,7 @@ One process per call. The client (`forge.bridge.BridgeClient`) writes one JSON o
 
 **Errors.** Any of these raise `BridgeError` and produce an `error` row, never a dropped case: non-zero exit, timeout, no JSON line, JSON that isn't an object, or a non-empty `error` field on any op except `execute` (where `error` is the test failure message). Setup failure aborts the run before any row is written.
 
-**Budget.** Before each call, if `spent_usd ≥ budget_usd`, the run stops and the manifest status says why. Already-written rows stay valid. A resumed run starts from the manifest's `spent_usd`, so the budget covers the whole run, not each resume.
+**Budget.** Before each call, if `spent_usd ≥ budget_usd`, the run stops and the manifest status says why. Already-written rows stay valid. The runner writes `spent_usd` to the manifest after every call (failed calls too), and a resumed run starts from it, so the budget covers the whole run, not each resume, even after an interrupt.
 
 ## 6. Answer-key schema (`fixtures/<name>/answer_key.yaml`)
 
@@ -271,7 +271,7 @@ Per fixture, with *S* = **scored** spec rows (excluding the `specs` header and `
 
 A spec is **invalid** (`spec_problems`) when it has no steps, no assertions, an action outside `{goto, click, fill, type, select, hover, wait, press_key, screenshot, scroll}`, a targeted action with no target, or an assertion type outside `{url_contains, element_visible, element_hidden, text_contains, text_equals}` (`title_contains` is gap G15). Invalid specs are not executed.
 
-Edge cases: a model that writes **0 specs** has |S| = 0, so its generate rates are `None` ("no specs written"), not 0%. The header row's `count: 0` is the evidence. `healthy_pass_rate` alone is gameable (write one trivial spec); `flow_coverage` is the guard and is always shown beside it.
+Edge cases: a model that writes **0 specs** has |S| = 0, so `valid_spec_rate` and `healthy_pass_rate` are `None` ("no specs written"), not 0%. `flow_coverage` divides by |K|, not |S|, so it is 0/|K| = 0 (no flow was covered); it is `None` only when |K| = 0. The header row's `count: 0` is the evidence. `healthy_pass_rate` alone is gameable (write one trivial spec); `flow_coverage` is the guard and is always shown beside it.
 
 ### 9.4 Heal
 
