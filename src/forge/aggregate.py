@@ -154,7 +154,9 @@ def aggregate_metric(
     k = max(by_case.values(), default=0)
     ordered = sorted(mine, key=lambda c: (_case_key(c), c.trial))
     trials = [(_case_key(c), c.passed and c.outcome != "error") for c in ordered]
-    phk = pass_hat_k(trials, k) if k else None
+    # Generated specs are named by list position (spec-000), so the same id in two trials is not
+    # the same spec. pass^k is undefined for them until P3b-1 defines a cross-trial unit.
+    phk = pass_hat_k(trials, k) if k and metric != SPEC_EXECUTABILITY else None
 
     any_fail = tuple(_label(key) for key in sorted({_case_key(c) for c in scored if not c.passed}))
 

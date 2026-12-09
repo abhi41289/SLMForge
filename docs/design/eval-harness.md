@@ -188,7 +188,7 @@ Code: `forge.schema` (v1). `RunStore.append` and `write_manifest` validate befor
 | `trial` | int ≥ 0 | `0` until `--repeat k` (P3b-1) |
 | `outcome` | enum | `ok` \| `passed` \| `failed` \| `invalid` \| `error` (§8.2) |
 | `detail` | object | Stage-specific evidence (§8.3) |
-| `usage` | `{input_tokens: int, output_tokens: int, cost_usd: float, seconds: float}` | For this row's call(s); all 0 for `error` and `invalid` rows |
+| `usage` | `{input_tokens: int, output_tokens: int, cost_usd: float, seconds: float}` | For this row's call(s); all 0 for `error` and `invalid` rows. **Limitation (gap G24):** usage reported by a failed call counts in the manifest's `spent_usd` but not on its `error` row, so per-row cost and cost per success understate paid errors. Local models cost 0, so this only affects the cloud reference run |
 | `at` | str | ISO-8601 UTC, seconds |
 
 ### 8.2 Outcomes
@@ -318,7 +318,7 @@ For each model × stage × metric (`discovery_coverage`, `spec_executability`, `
 | `rate` | successes ÷ n_trials (pass@1 estimate); `None` if n_trials = 0 |
 | `ci_low`, `ci_high` | 95% Wilson interval at proportion `rate` with *n* = `n_cases` (rule 4) |
 | `k` | the largest trial count any case has |
-| `pass_hat_k` | share of cases with ≥ k trials whose first k trials **all** succeeded; an `error` trial counts as not succeeding (reliability includes stability) |
+| `pass_hat_k` | share of cases with ≥ k trials whose first k trials **all** succeeded; an `error` trial counts as not succeeding (reliability includes stability). **`None` for `spec_executability`:** generated specs are named by list position (`spec-000`), so the same id in two trials is a different spec. Open question 7 defines the cross-trial unit |
 | `any_fail_cases` | cases with at least one scored trial that failed (for `bug_catch`: every case with a false heal) |
 | `worst_fixture`, `worst_fixture_rate` | the fixture with the lowest per-fixture rate |
 | `evidence` | `none` if n_cases = 0; `insufficient` if n_cases < `min_cases[metric]`; `ok` otherwise; `unchecked` if the metric has no minimum |
@@ -330,7 +330,7 @@ Reference values (0 failures): n = 3 → upper 0.5615; 12 → 0.2425; 30 → 0.1
 
 ### 9.7 "Qualifies for a stage" (planned P3b-10)
 
-A model qualifies for a stage when, for every metric of that stage: evidence is `ok` **counting only cases with at least the configured `repeat` trials** (default 5, decision 30 Nov), so 30 single-trial cases, or one fully repeated case among single-trial ones, can't qualify; `pass_hat_k` at k = `repeat` meets the threshold; the worst-fixture rate is within 0.15 of the pooled rate; p95 latency is within `time_budget_s[stage]`; and for heal, `any_fail_cases` for `bug_catch` is empty. Otherwise the output says `does not qualify: <reasons>` or `insufficient evidence (n=12 < 30)`. A metric with no configured minimum (evidence `unchecked`, today `discovery_coverage`) does not block qualification, but the verdict carries it: `qualifies (discovery evidence unchecked, n=2)`. Setting a discovery minimum is open question 5.
+A model qualifies for a stage when, for every metric of that stage: evidence is `ok` **counting only cases with at least the configured `repeat` trials** (default 5, decision 30 Nov), so 30 single-trial cases, or one fully repeated case among single-trial ones, can't qualify; `pass_hat_k` at k = `repeat` meets the threshold; the worst-fixture rate is within 0.15 of the pooled rate; p95 latency is within `time_budget_s[stage]`; and for heal, `any_fail_cases` for `bug_catch` is empty. Otherwise the output says `does not qualify: <reasons>` or `insufficient evidence (n=12 < 30)`. A metric with no configured minimum (evidence `unchecked`, today `discovery_coverage`) does not block qualification, but the verdict carries it: `qualifies (discovery evidence unchecked, n=2)`. Setting a discovery minimum is open question 5. For generate, `spec_executability` alone can be met with trivial specs, so generate also requires `flow_coverage` ≥ `thresholds.flow_coverage` (new key, provisional) on every fixture; until that key exists the verdict shows flow coverage beside the result and cannot be `qualifies`.
 
 ### 9.8 Metric name map
 
@@ -387,3 +387,4 @@ If one of the 3 bug cases had crashed (error): under D1 the bug-catch rate is 2/
 4. Should a heal that passes by changing the **asserted value** on a cosmetic variant count as success? It hides nothing today, but the same fix type is what causes false heals. Proposed: count it, and report fix types per model so the habit is visible.
 5. Discovery has one case per fixture per trial, so `discovery_coverage` will stay below any sensible minimum for a long time. Report it with its CI and `unchecked` evidence, or set a lower minimum?
 6. `Target` and `AnswerKey` ignore unknown keys, so a typo in an optional field is silently dropped. Switch to `extra="forbid"`?
+7. **Generate reliability unit across trials.** Spec ids are list positions, so per-spec pass^k is meaningless. Proposal: the unit is one generate run (fixture × trial), which succeeds when its `healthy_pass_rate` and `flow_coverage` both meet their thresholds; pass^k is over those runs. Decide in P3b-1.
