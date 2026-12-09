@@ -86,7 +86,7 @@ Model assignment today: `Target.models_env(model)` puts one tag in every slot. P
 
 ## 5. Bridge protocol (v1)
 
-One process per call. The client (`forge.bridge.BridgeClient`) writes one JSON object to stdin and reads the **last stdout line that parses as a JSON object** (bridges may log).
+One process per call. The client (`forge.bridge.BridgeClient`) writes one JSON object to stdin and takes the **last stdout line that starts with `{`** as the response, which must parse as a JSON object. Bridges may log to stdout, but **must not print any line starting with `{` after the response**: a later malformed `{…` line is an error, not skipped (log to stderr instead).
 
 | op | Request | Response (besides `usage`) |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ One process per call. The client (`forge.bridge.BridgeClient`) writes one JSON o
 
 `TestSpec = {name: str, description?: str, steps: [{action, target, value?}], assertions: [{type, target?, expected?}]}` (Argus's own shape).
 
-`usage = {input_tokens: int, output_tokens: int, cost_usd: float, seconds: float}`. If `seconds` is missing the client uses wall time. Every response must carry `usage`; missing fields become 0.
+`usage = {input_tokens: int, output_tokens: int, cost_usd: float, seconds: float}`. If `seconds` is missing the client uses wall time. Every response must carry `usage`; missing fields become 0. Usage from a response that also carries an `error` is added to the run's spend before the error is raised, so failed calls count toward the budget.
 
 **Errors.** Any of these raise `BridgeError` and produce an `error` row, never a dropped case: non-zero exit, timeout, no JSON line, JSON that isn't an object, or a non-empty `error` field on any op except `execute` (where `error` is the test failure message). Setup failure aborts the run before any row is written.
 
@@ -212,7 +212,7 @@ Code: `forge.schema` (v1). `RunStore.append` and `write_manifest` validate befor
 
 **Retries.** A resumed run retries `error` rows and appends a new row. Scoring keeps the **last row per (model, fixture, stage, case, trial)** (`scoring.latest_rows`).
 
-**Known exception (gap G23).** If the generate call succeeded (header row `ok`) but executing a spec errored, resume sees the header as done and skips the whole spec loop, so that spec's `error` row is **not** retried. Its spec is stored in `detail.spec`, so the fix is to re-execute stored specs whose latest row is `error` (P3-14). Until then, resume does not recover execute errors on generated specs.
+**Known exception (gap G23).** Once the generate header row is `ok`, resume skips the whole spec loop. That loses two things: (a) spec rows whose latest outcome is `error` are not re-executed, and (b) specs that a stopped run never wrote are not run at all; the header stores only `count`, so they can't be recovered from rows. The fix (P3-14) must re-execute stored `error` specs **and** detect missing rows by comparing the header `count` with the stored spec rows, which means storing the generated specs on the header. Until then, resume does not recover either case.
 
 ### 8.4 Manifest (`manifest.json`)
 
@@ -289,9 +289,9 @@ With rule 1, `false_heal_rate + bug_catch_rate = 1` whenever |B| > 0. In aggrega
 
 ### 9.5 All stages: errors, latency, tokens, cost
 
-Computed per model × stage from **rows** (one row ≈ one call), so the generate header row's call is counted:
+Computed per model × stage from the **latest row per (model, fixture, stage, case, trial)** (see **Retries**), so the generate header row's call is counted and an `error` row superseded by a successful resume is not. These are final outcomes per key, not a count of attempts:
 
-- `error_rate` = rows with outcome `error` ÷ all rows in that model × stage
+- `error_rate` = latest rows with outcome `error` ÷ all latest rows in that model × stage
 - `p50_latency_s`, `p95_latency_s` = nearest-rank percentile of `usage.seconds` over rows that made a successful call: not `error` (usage 0) and not `invalid` (Forge rejected the spec without a call). Both would drag the percentiles toward 0
 - `tokens_total` = Σ (`input_tokens` + `output_tokens`); `p95_tokens` = p95 of per-row tokens over the same rows
 - `cost_usd_total` = Σ `cost_usd` (0 for local models)
@@ -330,7 +330,7 @@ Reference values (0 failures): n = 3 → upper 0.5615; 12 → 0.2425; 30 → 0.1
 
 ### 9.7 "Qualifies for a stage" (planned P3b-10)
 
-A model qualifies for a stage when, for every metric of that stage: evidence is `ok` **counting only cases with at least the configured `repeat` trials** (default 5, decision 30 Nov), so 30 single-trial cases, or one fully repeated case among single-trial ones, can't qualify; `pass_hat_k` at k = `repeat` meets the threshold; the worst-fixture rate is within 0.15 of the pooled rate; p95 latency is within `time_budget_s[stage]`; and for heal, `any_fail_cases` for `bug_catch` is empty. Otherwise the output says `does not qualify: <reasons>` or `insufficient evidence (n=12 < 30)`.
+A model qualifies for a stage when, for every metric of that stage: evidence is `ok` **counting only cases with at least the configured `repeat` trials** (default 5, decision 30 Nov), so 30 single-trial cases, or one fully repeated case among single-trial ones, can't qualify; `pass_hat_k` at k = `repeat` meets the threshold; the worst-fixture rate is within 0.15 of the pooled rate; p95 latency is within `time_budget_s[stage]`; and for heal, `any_fail_cases` for `bug_catch` is empty. Otherwise the output says `does not qualify: <reasons>` or `insufficient evidence (n=12 < 30)`. A metric with no configured minimum (evidence `unchecked`, today `discovery_coverage`) does not block qualification, but the verdict carries it: `qualifies (discovery evidence unchecked, n=2)`. Setting a discovery minimum is open question 5.
 
 ### 9.8 Metric name map
 

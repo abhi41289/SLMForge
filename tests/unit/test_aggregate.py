@@ -280,3 +280,9 @@ def test_generate_call_usage_counts_toward_cost_per_success() -> None:
     agg = aggs[("m", SPEC_EXECUTABILITY)]
     assert agg.tokens_per_success == 1000 and agg.cost_per_success == pytest.approx(0.5)
     assert aggregate_cases([spec])[("m", SPEC_EXECUTABILITY)].tokens_per_success == 0
+
+
+def test_zero_specs_written_is_no_data_not_missing() -> None:
+    header = row("generate", "specs", "ok", 5.0)
+    agg = aggregate_cases([], rows=[header])[("m", SPEC_EXECUTABILITY)]
+    assert agg.rate is None and agg.evidence == "none"

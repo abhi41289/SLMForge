@@ -216,7 +216,10 @@ def aggregate_cases(
     """
     cases = list(cases)
     gen_usage = generate_call_usage(rows) if rows is not None else {}
-    present = sorted({(c.model, c.metric) for c in cases}, key=lambda p: (p[0], METRICS.index(p[1])))
+    keys = {(c.model, c.metric) for c in cases}
+    # A generate call that wrote 0 specs has a header row but no cases: keep it as "no data".
+    keys |= {(m, SPEC_EXECUTABILITY) for m in gen_usage}
+    present = sorted(keys, key=lambda p: (p[0], METRICS.index(p[1])))
     return {
         (m, metric): aggregate_metric(
             cases, m, metric, min_cases, gen_usage.get(m) if metric == SPEC_EXECUTABILITY else None
