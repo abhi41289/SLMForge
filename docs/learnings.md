@@ -4,6 +4,14 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ---
 
+## 2026-12-07: Split "you" vs "agent" so the board stays actionable
+
+**What changed.** [progress.md](progress.md) and [roadmap.md](roadmap.md) now lead with an ownership split: Abhishek's blockers (Argus upstream, Mac runner, branch protection, Anthropic secret, TCS) vs the agent queue that can move without him (rigor, fixtures, hardening).
+
+**Learnings.**
+- Asking "what's pending from my end?" is the right question: M1 is blocked on two human steps, but most of M2's *code* is not. Agents should keep shipping P3b and P2 while those wait.
+- Docs drift: after PRs #10–#11, progress still said "this branch is P1-2". Done-log and milestone rows need the PR number once merged, never "this PR".
+
 **2026-12-03, PR review:** we chose Claude Code Action over PR-Agent because the repo depends on Playwright (`executor.py`, `browser` extra), so its review can judge Playwright test quality, and PR-Agent would need a separate OpenAI key.
 
 ## 2026-12-09: Gap analysis of the harness
