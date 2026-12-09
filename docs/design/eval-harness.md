@@ -188,7 +188,7 @@ Code: `forge.schema` (v1). `RunStore.append` and `write_manifest` validate befor
 | `trial` | int ≥ 0 | `0` until `--repeat k` (P3b-1) |
 | `outcome` | enum | `ok` \| `passed` \| `failed` \| `invalid` \| `error` (§8.2) |
 | `detail` | object | Stage-specific evidence (§8.3) |
-| `usage` | `{input_tokens: int, output_tokens: int, cost_usd: float, seconds: float}` | For this row's call(s); all 0 for `error` and `invalid` rows. **Limitation (gap G24):** usage reported by a failed call counts in the manifest's `spent_usd` but not on its `error` row, so per-row cost and cost per success understate paid errors. Local models cost 0, so this only affects the cloud reference run |
+| `usage` | `{input_tokens: int, output_tokens: int, cost_usd: float, seconds: float}` | For this row's call(s); all 0 for `error` and `invalid` rows. **Limitation (gap G24):** usage reported by a failed call counts in the manifest's `spent_usd` but not on its `error` row, so per-row cost and cost per success understate paid errors, and tokens per success understates failed calls that reported tokens. Local models cost 0, so the **cost** gap only affects the cloud reference run; the **token** gap can affect local runs too |
 | `at` | str | ISO-8601 UTC, seconds |
 
 ### 8.2 Outcomes
