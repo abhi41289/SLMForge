@@ -65,6 +65,9 @@ class Runner:
                     "prompt_version": t.pin.commit if t.pin else None,
                 }
             )
+        else:
+            # Resumed run: carry spend forward so the budget covers the whole run, not each resume.
+            self.bridge.spent_usd = float(self.c.store.read_manifest().get("spent_usd") or 0.0)
         self.bridge.setup()
         status = "complete"
         try:

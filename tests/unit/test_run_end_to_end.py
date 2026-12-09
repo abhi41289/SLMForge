@@ -83,3 +83,13 @@ def test_report_calls_out_false_heals(fake_target: Target, tmp_path: Path) -> No
     assert "| `ollama/good` | pass | pass | pass |" in md
     assert "| `ollama/sloppy` | fail | fail | fail |" in md
     assert "## Reproduce" in md
+
+
+def test_resume_carries_spend_forward(fake_target: Target, tmp_path: Path) -> None:
+    tight = fake_target.model_copy(update={"budget_usd": 0.0025})
+    store = _run(tight, tmp_path, ["ollama/good"])
+    spent, rows = store.read_manifest()["spent_usd"], len(store.rows())
+    assert spent >= 0.0025
+    _run(tight, tmp_path, ["ollama/good"])  # resume: budget already used, so no new calls
+    assert len(store.rows()) == rows
+    assert store.read_manifest()["spent_usd"] == spent

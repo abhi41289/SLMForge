@@ -101,7 +101,7 @@ One process per call. The client (`forge.bridge.BridgeClient`) writes one JSON o
 
 **Errors.** Any of these raise `BridgeError` and produce an `error` row, never a dropped case: non-zero exit, timeout, no JSON line, JSON that isn't an object, or a non-empty `error` field on any op except `execute` (where `error` is the test failure message). Setup failure aborts the run before any row is written.
 
-**Budget.** Before each call, if `spent_usd ≥ budget_usd`, the run stops and the manifest status says why. Already-written rows stay valid.
+**Budget.** Before each call, if `spent_usd ≥ budget_usd`, the run stops and the manifest status says why. Already-written rows stay valid. A resumed run starts from the manifest's `spent_usd`, so the budget covers the whole run, not each resume.
 
 ## 6. Answer-key schema (`fixtures/<name>/answer_key.yaml`)
 
@@ -130,7 +130,7 @@ fixtures/<name>/
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `id` | str | Unique in the fixture |
+| `id` | str | Unique in the fixture (enforced: duplicate flow, spec or variant ids fail validation) |
 | `name` | str | Human name |
 | `critical` | bool (default false) | Missing a critical flow fails discovery regardless of recall |
 | `match` | list[list[str]] ≥1 | Keyword sets. An item matches the flow if its text contains **every** word of **any one** set, where a word matches any token that starts with it (`product` matches `products`). Text = `name + description + category + start_url + json(steps)`, lower-cased, split on `[a-z0-9]+` |
@@ -330,7 +330,7 @@ Reference values (0 failures): n = 3 → upper 0.5615; 12 → 0.2425; 30 → 0.1
 
 ### 9.7 "Qualifies for a stage" (planned P3b-10)
 
-A model qualifies for a stage when, for every metric of that stage: evidence is `ok` **counting only cases with at least the configured `repeat` trials** (default 5, decision 30 Nov), so 30 single-trial cases, or one fully repeated case among single-trial ones, can't qualify; `pass_hat_k` at k = `repeat` meets the threshold; the worst-fixture rate is within 0.15 of the pooled rate; p95 latency is within `time_budget_s[stage]`; and for heal, `any_fail_cases` for `bug_catch` is empty. Otherwise the output says `does not qualify: <reasons>` or `insufficient evidence (n=12 < 30)`. A metric with no configured minimum (evidence `unchecked`, today `discovery_coverage`) does not block qualification, but the verdict carries it: `qualifies (discovery evidence unchecked, n=2)`. Setting a discovery minimum is open question 5. For generate, `spec_executability` alone can be met with trivial specs, so generate also requires `flow_coverage` ≥ `thresholds.flow_coverage` (new key, provisional) on every fixture; until that key exists the verdict shows flow coverage beside the result and cannot be `qualifies`.
+A model qualifies for a stage when, for every metric of that stage: evidence is `ok` **counting only cases with at least the configured `repeat` trials** (default 5, decision 30 Nov), so 30 single-trial cases, or one fully repeated case among single-trial ones, can't qualify; `pass_hat_k` at k = `repeat` meets the threshold; the worst-fixture rate is within 0.15 of the pooled rate; p95 latency is within `time_budget_s[stage]`; and for heal, `any_fail_cases` for `bug_catch` is empty. Otherwise the output says `does not qualify: <reasons>` or `insufficient evidence (n=12 < 30)`. A metric with no configured minimum (evidence `unchecked`, today `discovery_coverage`) does not block qualification, but the verdict carries it: `qualifies (discovery evidence unchecked, n=2)`. Setting a discovery minimum is open question 5. **Generate is the exception to the per-case repeat and pass^k rules above:** generated specs differ in every trial, so no spec has k trials and `pass_hat_k` is `None`. Generate reliability is measured over generate runs (fixture × trial, open question 7); until that unit is decided, generate shows its rates and CIs but its verdict is `not yet defined`, never `qualifies`. Also, `spec_executability` alone can be met with trivial specs, so generate also requires `flow_coverage` ≥ `thresholds.flow_coverage` (new key, provisional) on every fixture; until that key exists the verdict shows flow coverage beside the result and cannot be `qualifies`.
 
 ### 9.8 Metric name map
 

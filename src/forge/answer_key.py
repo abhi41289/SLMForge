@@ -64,6 +64,14 @@ class AnswerKey(BaseModel):
 
     @model_validator(mode="after")
     def _check_references(self) -> AnswerKey:
+        for kind, ids in (
+            ("flow", [f.id for f in self.flows]),
+            ("spec", [s.id for s in self.specs]),
+            ("variant", [v.id for v in self.variants]),
+        ):
+            dupes = sorted({i for i in ids if ids.count(i) > 1})
+            if dupes:
+                raise ValueError(f"duplicate {kind} ids {dupes}")
         flow_ids = {f.id for f in self.flows}
         spec_ids = {s.id for s in self.specs}
         for spec in self.specs:
