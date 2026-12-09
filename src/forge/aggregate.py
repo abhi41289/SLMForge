@@ -102,7 +102,13 @@ class CallAggregate:
 
 
 def _case_key(c: EvalCase) -> tuple[str, str]:
-    """Case identity. A tuple, because fixture names and case ids may both contain "/"."""
+    """Case identity. A tuple, because fixture names and case ids may both contain "/".
+
+    Generated specs are named by list position, so ``spec-000`` in two trials is two different
+    specs: their identity includes the trial (each is its own case with one trial).
+    """
+    if c.metric == SPEC_EXECUTABILITY:
+        return (c.fixture, f"{c.case}@t{c.trial}")
     return (c.fixture, c.case)
 
 

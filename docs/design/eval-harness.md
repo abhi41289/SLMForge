@@ -311,7 +311,7 @@ For each model × stage × metric (`discovery_coverage`, `spec_executability`, `
 
 | Field | Formula |
 | --- | --- |
-| `n_cases` | distinct (fixture, case) with at least one scored trial |
+| `n_cases` | distinct (fixture, case) with at least one scored trial. For `spec_executability` the identity also includes the trial, because spec ids are list positions |
 | `n_trials` | scored trials |
 | `n_errors` | error trials |
 | `successes` | scored trials with `passed = true` |

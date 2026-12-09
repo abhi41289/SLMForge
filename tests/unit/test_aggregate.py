@@ -290,4 +290,6 @@ def test_zero_specs_written_is_no_data_not_missing() -> None:
 
 def test_pass_hat_k_is_undefined_for_generated_specs() -> None:
     cases = [case("spec-000", True, metric=SPEC_EXECUTABILITY, trial=t) for t in range(3)]
-    assert aggregate_metric(cases, "m", SPEC_EXECUTABILITY).pass_hat_k is None
+    agg = aggregate_metric(cases, "m", SPEC_EXECUTABILITY)
+    assert agg.pass_hat_k is None
+    assert (agg.n_cases, agg.k) == (3, 1)  # same position in 3 trials = 3 different specs
