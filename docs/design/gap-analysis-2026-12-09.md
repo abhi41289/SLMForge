@@ -55,6 +55,7 @@ The harness is further along than the Phase 1 plan suggests. The collector, stor
 | G15 | `KNOWN_ASSERTIONS` lacks `title_contains`, which Argus supports | Add with a decision row | P2-8 |
 | G16 | Discovery never gets past login on shop-lite | Start path and credentials in the answer key | P2-7 |
 | G17 | Answer keys have no bug kind (taxonomy) or seed fields | Add `bug_kind` to `Variant` after P2-4; seed fields with Phase 2b | P2-4, P2b-2 |
+| G23 | Resume doesn't retry an `error` row for a generated spec when the generate header succeeded (found in PR review) | Re-execute stored specs whose latest row is `error` | P3-14 |
 | G18 | `min_cases` and `time_budget_s` are not in the target schema | Add fields with defaults | P3b-4, P3b-9 |
 
 ### Low: process

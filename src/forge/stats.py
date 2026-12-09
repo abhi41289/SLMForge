@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Hashable, Iterable, Sequence
 
 
 def wilson_interval(successes: int, total: int, z: float = 1.96) -> tuple[float, float]:
@@ -33,12 +33,12 @@ def wilson_interval_p(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
-def pass_hat_k(trials: Iterable[tuple[str, bool]], k: int) -> float:
+def pass_hat_k(trials: Iterable[tuple[Hashable, bool]], k: int) -> float:
     """Share of cases that succeeded in all of their first k trials (tau-bench's pass^k).
 
     ``trials`` is (case_id, passed) per trial. Cases with fewer than k trials are left out.
     """
-    by_case: dict[str, list[bool]] = defaultdict(list)
+    by_case: dict[Hashable, list[bool]] = defaultdict(list)
     for case_id, ok in trials:
         by_case[case_id].append(ok)
     eligible = [runs[:k] for runs in by_case.values() if len(runs) >= k]

@@ -212,6 +212,8 @@ Code: `forge.schema` (v1). `RunStore.append` and `write_manifest` validate befor
 
 **Retries.** A resumed run retries `error` rows and appends a new row. Scoring keeps the **last row per (model, fixture, stage, case, trial)** (`scoring.latest_rows`).
 
+**Known exception (gap G23).** If the generate call succeeded (header row `ok`) but executing a spec errored, resume sees the header as done and skips the whole spec loop, so that spec's `error` row is **not** retried. Its spec is stored in `detail.spec`, so the fix is to re-execute stored specs whose latest row is `error` (P3-14). Until then, resume does not recover execute errors on generated specs.
+
 ### 8.4 Manifest (`manifest.json`)
 
 | Field | Type | Source |
@@ -261,9 +263,9 @@ Edge cases: an `ok` row with `flows: []` scores recall 0 (the model answered, wr
 
 ### 9.3 Generate
 
-Per fixture, with spec rows *S* (excluding the `specs` header):
+Per fixture, with *S* = **scored** spec rows (excluding the `specs` header and `error` rows, rule 1):
 
-- `valid_spec_rate` = |{s ∈ S : outcome ∈ {passed, failed}}| ÷ |S| (v2; legacy counts `error` as valid, gap G14)
+- `valid_spec_rate` = |{s ∈ S : outcome ∈ {passed, failed}}| ÷ |S|, where S's outcomes are `passed`, `failed` or `invalid` (v2; legacy keeps `error` rows in S and counts them as valid, gap G14)
 - `healthy_pass_rate` = |{s : outcome = passed}| ÷ |S|. This is `spec_executability` per case: score 1 iff the spec is well-formed **and** passes on the healthy app.
 - `flow_coverage` = |{k ∈ K : ∃ passing s, matches(spec_text(s), k)}| ÷ |K|
 
@@ -290,14 +292,16 @@ With rule 1, `false_heal_rate + bug_catch_rate = 1` whenever |B| > 0. In aggrega
 Computed per model × stage from **rows** (one row ≈ one call), so the generate header row's call is counted:
 
 - `error_rate` = rows with outcome `error` ÷ all rows in that model × stage
-- `p50_latency_s`, `p95_latency_s` = nearest-rank percentile of `usage.seconds` over **non-error** rows (error rows carry 0 and would drag the tail down)
-- `tokens_total` = Σ (`input_tokens` + `output_tokens`); `p95_tokens` = p95 of per-row tokens over non-error rows
+- `p50_latency_s`, `p95_latency_s` = nearest-rank percentile of `usage.seconds` over rows that made a successful call: not `error` (usage 0) and not `invalid` (Forge rejected the spec without a call). Both would drag the percentiles toward 0
+- `tokens_total` = Σ (`input_tokens` + `output_tokens`); `p95_tokens` = p95 of per-row tokens over the same rows
 - `cost_usd_total` = Σ `cost_usd` (0 for local models)
 
 Per model × stage × metric from cases:
 
-- `tokens_per_success` = tokens of that metric's cases ÷ successes; `None` if no successes
-- `cost_per_success` = cost of that metric's cases ÷ successes; `None` if no successes
+- `tokens_per_success` = (tokens of that metric's cases, error trials included, + attributed call usage) ÷ successes; `None` if no successes
+- `cost_per_success` = same, with `cost_usd`
+
+Attributed call usage: for `spec_executability`, the usage of the model's `generate/specs` header rows (the generate call itself), so a paid generation followed by free executions isn't reported as free. Heal and discover cases carry their own call's usage, so they need none. `aggregate_cases(cases, rows=rows)` applies this.
 
 Nearest-rank percentile: sort values, take the value at rank ⌈q/100 · n⌉ (1-based). Reported with *n*, because p95 of 6 calls is the maximum.
 
@@ -326,7 +330,7 @@ Reference values (0 failures): n = 3 → upper 0.5615; 12 → 0.2425; 30 → 0.1
 
 ### 9.7 "Qualifies for a stage" (planned P3b-10)
 
-A model qualifies for a stage when, for every metric of that stage: evidence is `ok`; `pass_hat_k` meets the threshold; the worst-fixture rate is within 0.15 of the pooled rate; p95 latency is within `time_budget_s[stage]`; and for heal, `any_fail_cases` for `bug_catch` is empty. Otherwise the output says `does not qualify: <reasons>` or `insufficient evidence (n=12 < 30)`.
+A model qualifies for a stage when, for every metric of that stage: evidence is `ok` **counting only cases with at least the configured `repeat` trials** (default 5, decision 30 Nov), so 30 single-trial cases, or one fully repeated case among single-trial ones, can't qualify; `pass_hat_k` at k = `repeat` meets the threshold; the worst-fixture rate is within 0.15 of the pooled rate; p95 latency is within `time_budget_s[stage]`; and for heal, `any_fail_cases` for `bug_catch` is empty. Otherwise the output says `does not qualify: <reasons>` or `insufficient evidence (n=12 < 30)`.
 
 ### 9.8 Metric name map
 

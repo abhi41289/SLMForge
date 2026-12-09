@@ -94,15 +94,20 @@ class CallAggregate:
     n_rows: int
     n_errors: int
     error_rate: float
-    p50_latency_s: float | None  # non-error rows only
+    p50_latency_s: float | None  # rows that made a successful call (not error, not invalid)
     p95_latency_s: float | None
     tokens_total: int
     p95_tokens: float | None
     cost_usd_total: float
 
 
-def _case_key(c: EvalCase) -> str:
-    return f"{c.fixture}/{c.case}"
+def _case_key(c: EvalCase) -> tuple[str, str]:
+    """Case identity. A tuple, because fixture names and case ids may both contain "/"."""
+    return (c.fixture, c.case)
+
+
+def _label(key: tuple[str, str]) -> str:
+    return f"{key[0]}/{key[1]}"
 
 
 def _tokens(usage: Mapping[str, Any]) -> float:
@@ -119,9 +124,17 @@ def evidence_for(n_cases: int, minimum: int | None) -> Evidence:
 
 
 def aggregate_metric(
-    cases: Iterable[EvalCase], model: str, metric: str, min_cases: Mapping[str, int] | None = None
+    cases: Iterable[EvalCase],
+    model: str,
+    metric: str,
+    min_cases: Mapping[str, int] | None = None,
+    extra_usage: Mapping[str, float] | None = None,
 ) -> MetricAggregate:
-    """Aggregate one model's cases for one metric. See module docstring for the rules."""
+    """Aggregate one model's cases for one metric. See module docstring for the rules.
+
+    ``extra_usage`` is usage spent for this metric outside its cases (the generate call, whose
+    usage sits on the ``generate/specs`` header row); it counts toward tokens and cost per success.
+    """
     mins = DEFAULT_MIN_CASES if min_cases is None else min_cases
     mine = [c for c in cases if c.model == model and c.metric == metric]
     scored = [c for c in mine if c.outcome != "error"]
@@ -135,7 +148,7 @@ def aggregate_metric(
     if rate is not None:
         ci_low, ci_high = wilson_interval_p(rate, n_cases)
 
-    by_case: dict[str, int] = defaultdict(int)
+    by_case: dict[tuple[str, str], int] = defaultdict(int)
     for c in mine:
         by_case[_case_key(c)] += 1
     k = max(by_case.values(), default=0)
@@ -143,7 +156,7 @@ def aggregate_metric(
     trials = [(_case_key(c), c.passed and c.outcome != "error") for c in ordered]
     phk = pass_hat_k(trials, k) if k else None
 
-    any_fail = tuple(sorted({_case_key(c) for c in scored if not c.passed}))
+    any_fail = tuple(_label(key) for key in sorted({_case_key(c) for c in scored if not c.passed}))
 
     per_fixture: dict[str, list[bool]] = defaultdict(list)
     for c in scored:
@@ -151,8 +164,9 @@ def aggregate_metric(
     fixture_rates = {fx: sum(v) / len(v) for fx, v in per_fixture.items()}
     worst_fx = min(sorted(fixture_rates), key=lambda fx: fixture_rates[fx]) if fixture_rates else None
 
-    tokens = sum(_tokens(c.usage) for c in mine)
-    cost = sum(float(c.usage.get("cost_usd", 0.0)) for c in mine)
+    extra = extra_usage or {}
+    tokens = sum(_tokens(c.usage) for c in mine) + _tokens(extra)
+    cost = sum(float(c.usage.get("cost_usd", 0.0)) for c in mine) + float(extra.get("cost_usd", 0.0))
     minimum = mins.get(metric)
     total = n_trials + len(errors)
     return MetricAggregate(
@@ -179,13 +193,36 @@ def aggregate_metric(
     )
 
 
+def generate_call_usage(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, float]]:
+    """Usage of the generate calls per model, from the ``generate/specs`` header rows."""
+    out: dict[str, dict[str, float]] = defaultdict(lambda: {"input_tokens": 0.0, "output_tokens": 0.0, "cost_usd": 0.0})
+    for row in latest_rows(list(rows)):
+        if row["stage"] == "generate" and row["case"] == "specs":
+            totals = out[row["model"]]
+            for k in totals:
+                totals[k] += float(row.get("usage", {}).get(k, 0.0))
+    return dict(out)
+
+
 def aggregate_cases(
-    cases: Iterable[EvalCase], min_cases: Mapping[str, int] | None = None
+    cases: Iterable[EvalCase],
+    min_cases: Mapping[str, int] | None = None,
+    rows: Iterable[dict[str, Any]] | None = None,
 ) -> dict[tuple[str, str], MetricAggregate]:
-    """Every (model, metric) present in the cases, keyed by (model, metric)."""
+    """Every (model, metric) present in the cases, keyed by (model, metric).
+
+    Pass the run's ``rows`` so the generate call's usage counts toward ``spec_executability``'s
+    tokens and cost per success.
+    """
     cases = list(cases)
+    gen_usage = generate_call_usage(rows) if rows is not None else {}
     present = sorted({(c.model, c.metric) for c in cases}, key=lambda p: (p[0], METRICS.index(p[1])))
-    return {(m, metric): aggregate_metric(cases, m, metric, min_cases) for m, metric in present}
+    return {
+        (m, metric): aggregate_metric(
+            cases, m, metric, min_cases, gen_usage.get(m) if metric == SPEC_EXECUTABILITY else None
+        )
+        for m, metric in present
+    }
 
 
 def aggregate_calls(rows: Iterable[dict[str, Any]]) -> dict[tuple[str, str], CallAggregate]:
@@ -199,8 +236,9 @@ def aggregate_calls(rows: Iterable[dict[str, Any]]) -> dict[tuple[str, str], Cal
         groups[(row["model"], row["stage"])].append(row)
     out: dict[tuple[str, str], CallAggregate] = {}
     for (model, stage), group in sorted(groups.items()):
-        ok = [r for r in group if r["outcome"] != "error"]
-        errors = len(group) - len(ok)
+        errors = sum(1 for r in group if r["outcome"] == "error")
+        # Invalid specs are rejected by Forge without a bridge call: not call samples.
+        ok = [r for r in group if r["outcome"] not in ("error", "invalid")]
         seconds = [float(r.get("usage", {}).get("seconds", 0.0)) for r in ok]
         tokens = [_tokens(r.get("usage", {})) for r in ok]
         out[(model, stage)] = CallAggregate(

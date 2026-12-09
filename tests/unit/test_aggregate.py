@@ -250,3 +250,33 @@ def test_fake_run_aggregates(fake_target: Target, tmp_path: Path) -> None:
     calls = aggregate_calls(rows)
     assert calls[("ollama/good", "generate")].n_rows == 2  # header + one spec
     assert all(c.error_rate == 0.0 for c in calls.values())
+
+
+# --- Review follow-ups --------------------------------------------------------------------
+
+
+def test_case_identity_is_a_tuple_not_a_joined_string() -> None:
+    cases = [
+        case("b/c/s", True, metric=HEAL_SUCCESS, fixture="a"),
+        case("c/s", True, metric=HEAL_SUCCESS, fixture="a/b"),
+    ]
+    agg = aggregate_metric(cases, "m", HEAL_SUCCESS)
+    assert (agg.n_cases, agg.k) == (2, 1)
+
+
+def test_invalid_rows_are_not_call_latency_samples() -> None:
+    rows = [row("generate", "specs", "ok", 10.0)]
+    rows += [row("generate", f"spec-{i:03d}", "invalid", 0.0, tokens=0) for i in range(20)]
+    gen = aggregate_calls(rows)[("m", "generate")]
+    assert (gen.p50_latency_s, gen.p95_latency_s, gen.p95_tokens) == (10.0, 10.0, 10)
+    assert gen.n_rows == 21 and gen.error_rate == 0.0
+
+
+def test_generate_call_usage_counts_toward_cost_per_success() -> None:
+    header = row("generate", "specs", "ok", 5.0, tokens=1000)
+    header["usage"]["cost_usd"] = 0.5
+    spec = case("spec-000", True, metric=SPEC_EXECUTABILITY, fixture="fx")
+    aggs = aggregate_cases([spec], rows=[header])
+    agg = aggs[("m", SPEC_EXECUTABILITY)]
+    assert agg.tokens_per_success == 1000 and agg.cost_per_success == pytest.approx(0.5)
+    assert aggregate_cases([spec])[("m", SPEC_EXECUTABILITY)].tokens_per_success == 0
