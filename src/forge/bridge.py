@@ -90,10 +90,10 @@ class BridgeClient:
                 f"{request.get('op')} returned {type(data).__name__}, expected object",
                 seconds=wall,
             )
+        usage = Usage.from_response(data, wall)
+        self.spent_usd += usage.cost_usd  # count spend before raising, so failed calls stay in the budget
         if data.get("error") and request.get("op") != "execute":
             raise BridgeError(f"{request.get('op')}: {data['error']}", seconds=wall)
-        usage = Usage.from_response(data, wall)
-        self.spent_usd += usage.cost_usd
         return data, usage
 
 

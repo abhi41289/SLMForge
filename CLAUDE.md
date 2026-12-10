@@ -18,6 +18,16 @@ SLM Forge tests the AI inside a product, not the product: is this small local mo
 - Small commits, tests with every change. A score may only change when a decision is logged in docs/decisions.md.
 - Design anything non-trivial in docs/design/ first and get it reviewed in a fresh context.
 
+## Git identity (required)
+- **Only** GitHub account `abhi41289`. Never commit, push, or open PRs as `cursoragent`, Claude, or any other account (including `abhishekraj-wq`).
+- Before the first commit in a session, set repo-local identity (global config may be Cursor Agent):
+  `git config user.name "Abhishek Raj P"` and
+  `git config user.email "47736087+abhi41289@users.noreply.github.com"`.
+- If a wrong-author commit is already on an agent branch you own, fix it before review:
+  - **HEAD only:** `git commit --amend --reset-author --no-edit`, then `git push --force-with-lease`.
+  - **Earlier commits:** `git rebase -i <first-bad>^` (parent of the first bad commit, so that commit is replayed). Mark each wrong-author commit `edit` (leave correctly attributed commits as `pick`). At each stop: `git commit --amend --reset-author --no-edit`, then `git rebase --continue`. Do not use a blanket `--exec` that rewrites every replayed commit. Keep agent branches linear; if the range has merge commits, do not drop them with a plain rebase—verify (or restore) any merge-only edits before `git push --force-with-lease`.
+- PRs go to `abhi41289/SLMForge` via the ManagePullRequest tool with author `abhi41289` when the tool asks for an author.
+
 ## Commands
 - Before every commit: `uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest --cov=forge --cov-fail-under=80`
 - Also: `uv run forge target validate targets/argus` and (with Chromium) `uv run forge fixture selftest targets/argus/fixtures/shop-lite`

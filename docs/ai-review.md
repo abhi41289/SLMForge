@@ -13,9 +13,12 @@ Add this in the repo under **Settings > Secrets and variables > Actions > New re
 
 - `ANTHROPIC_API_KEY`: an Anthropic API key.
 
-Without that secret the `review` job succeeds and skips the Claude step, so a missing key does not fail the PR. Cursor Cloud Agents open PRs as the `cursor` bot; the workflow sets `allowed_bots: cursor` so those PRs are reviewed once the key is present.
+The workflow (`.github/workflows/claude-review.yml`) reads only `secrets.ANTHROPIC_API_KEY`. Without that secret the `review` job succeeds and skips the Claude step, so a missing key does not fail the PR.
 
-Alternative: use a Claude subscription instead by running `claude setup-token` and storing the result as `CLAUDE_CODE_OAUTH_TOKEN`, then change the `anthropic_api_key` line in the workflow to use it.
+Alternative: use a Claude subscription instead by running `claude setup-token` and storing the result as `CLAUDE_CODE_OAUTH_TOKEN`, then change the `anthropic_api_key` line in the workflow to use it. The workflow does not read that secret until you do.
+
+## Cursor / Cloud Agent pushes
+Pushes from Cursor Cloud Agents arrive as the GitHub App actor `cursor` (type Bot). The workflow sets `allowed_bots: cursor` so those PR syncs can run the review. Do not set `allowed_bots: '*'` on this public repo.
 
 ## If you switch to PR-Agent
 The earlier option (`qodo-ai/pr-agent`, needs `OPENAI_KEY`) is not installed. If you want it instead, its config can point at other providers, including a local Ollama server. Remove `claude-review.yml` when you switch so there are not two reviews per PR.

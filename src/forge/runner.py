@@ -99,6 +99,9 @@ class Runner:
                     "prompt_version": t.pin.commit if t.pin else None,
                 }
             )
+        else:
+            # Resumed run: carry spend forward so the budget covers the whole run, not each resume.
+            self.bridge.spent_usd = float(self.c.store.read_manifest().get("spent_usd") or 0.0)
         self.bridge.setup()
         status = "complete"
         try:
@@ -109,7 +112,7 @@ class Runner:
         except BudgetExceeded as exc:
             status = f"stopped: {exc}"
             self.log(status)
-        self.c.store.update_manifest(finished_at=_now(), status=status, spent_usd=round(self.bridge.spent_usd, 4))
+        self.c.store.update_manifest(finished_at=_now(), status=status, spent_usd=self.bridge.spent_usd)
         return status
 
     # ------------------------------------------------------------------
@@ -262,7 +265,11 @@ class Runner:
     def _call(self, request: dict[str, Any]) -> tuple[dict[str, Any], Usage]:
         if self.bridge.spent_usd >= self.c.target.budget_usd:
             raise BudgetExceeded(f"budget ${self.c.target.budget_usd:.2f} reached")
-        return self.bridge.call(request)
+        try:
+            return self.bridge.call(request)
+        finally:
+            # Checkpoint spend after every call (failed ones too), so an interrupted run resumes with it.
+            self.c.store.update_manifest(spent_usd=self.bridge.spent_usd)
 
     def _refuse_incompatible_resume(self) -> None:
         """A resume may finish missing trials. It may not mix them with a different collection."""

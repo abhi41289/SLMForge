@@ -18,9 +18,36 @@ A running record of what we learned building SLM Forge and why the plan changed.
 - **An empty generation is finished evidence.** One trial that returns no specs disqualifies generate, even when the other fixture has 30 complete cases. A partial extra spec still does not reset the repeat count.
 - **Resume finishes the same collection.** A different pin, seed, or fixture hash is refused, including a change from a pin to no pin. The generation header stores the specs and the fixture URL the runner used. Resume rewrites only a `goto` target or `start_url` on that exact origin, so a longer port is left alone. A header with specs but no fixture URL and no discovery address is refused before the bridge starts. Promptfoo cells stay per-fixture metric checks; `forge recommend` is still the stage verdict.
 
+**2026-12-07, Claude review check:** the action fails on Cursor Cloud Agent PRs unless `allowed_bots` includes `cursor`, and it also fails when `ANTHROPIC_API_KEY` is empty. The workflow now allows that bot and skips cleanly when the secret is missing, so the only red check on the recommendation PR is no longer a false failure.
+## 2026-12-07: Split "you" vs "agent" so the board stays actionable
+
+**What changed.** [progress.md](progress.md) and [roadmap.md](roadmap.md) now lead with an ownership split: Abhishek's blockers (Argus upstream, Mac runner, branch protection, Anthropic secret, TCS) vs the agent queue that can move without him (rigor, fixtures, hardening).
+
+**Learnings.**
+- Asking "what's pending from my end?" is the right question: M1 is blocked on two human steps, but most of M2's *code* is not. Agents should keep shipping P3b and P2 while those wait.
+- Docs drift: after PRs #10–#11, progress still said "this branch is P1-2". Done-log and milestone rows need the PR number once merged, never "this PR".
+
 **2026-12-03, PR review:** we chose Claude Code Action over PR-Agent because the repo depends on Playwright (`executor.py`, `browser` extra), so its review can judge Playwright test quality, and PR-Agent would need a separate OpenAI key.
 
-**2026-12-07, Claude review check:** the action fails on Cursor Cloud Agent PRs unless `allowed_bots` includes `cursor`, and it also fails when `ANTHROPIC_API_KEY` is empty. The workflow now allows that bot and skips cleanly when the secret is missing, so the only red check on the recommendation PR is no longer a false failure.
+## 2026-12-10: Two aggregate modules landed in parallel
+
+**What happened.** PR #13 (qualify verdict) and PR #14 (eval-harness v2) each added `src/forge/aggregate.py` with a different `MetricAggregate`. PR #13's version drives `forge recommend` and both integrations, so it keeps the name; PR #14's proposed-rules module moved to `forge.aggregate_v2` with its tests.
+
+**Learnings.**
+- Two agents on one roadmap task ID (P3b-2) produce add/add conflicts that git cannot merge. Claim a task in progress.md before starting.
+- Reconciling the two (one `MetricAggregate`, decisions D1, D2, D4 against the 7 Dec decisions) is a design step, not a merge step. It belongs in the P1-3 review.
+
+## 2026-12-09: Gap analysis of the harness
+
+Full list: [design/gap-analysis-2026-12-09.md](design/gap-analysis-2026-12-09.md). Design: [design/eval-harness.md](design/eval-harness.md) v2.
+
+**Learnings.**
+1. **The weak spots were edge cases, not missing modules.** Collector, store, metrics and integrations all existed. What would mislead a reader: rates that return 0% when there is no data (llama3.2:3b's "0% valid specs" from writing zero specs), and crashed bug cases counted as caught, which flatters the false-heal rate.
+2. **Two code paths computed the "same" metric differently** (per-fixture mean vs pooled). They only agreed because heal ran on one fixture. Writing every formula in one design doc exposed it.
+3. **The generate call's usage and errors lived on a header row no integration reads.** A crashed generate call would vanish. Call-level aggregates now read raw rows.
+4. **Repeats need the trial in every key.** `latest_rows` would have collapsed k trials into one; fixed before `--repeat` lands.
+
+**Effect.** New `forge.aggregate` (now `forge.aggregate_v2`, after the PR #13 merge) applies the proposed rules without changing any existing score; decisions D1 to D5 are logged as proposed for the P1-3 review.
 
 ## 2026-12-01: Count cases per model, and write tasks an agent can finish
 

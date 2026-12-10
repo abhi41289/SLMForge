@@ -1,7 +1,7 @@
 # SLM Forge roadmap: phases, milestones and build tasks
 
-As of 1 Dec 2026. Owner: Abhishek. Repo stays **private** until the [open-source checklist](#phase-7-open-source) passes.
-Live status of every task below is in [progress.md](progress.md). Reasoning and evidence are in [learnings.md](learnings.md). Decisions are in [decisions.md](decisions.md).
+As of 7 Dec 2026. Owner: Abhishek. Repo stays **private** until the [open-source checklist](#phase-7-open-source) passes.
+Live status of every task below is in [progress.md](progress.md) (includes the you-vs-agent split). Reasoning and evidence are in [learnings.md](learnings.md). Decisions are in [decisions.md](decisions.md).
 
 **Direction.** SLM Forge tests **the AI inside a product, not the product**. It answers one question: *is this model good enough for this step of an AI agent's job?* It scores the answer by product outcomes: did the generated test run, did it catch the planted bug, did a heal hide a real bug. Argus (the Skopaq self-healing E2E engine) is the first agent under test. SLM Forge is a **plug-in for DeepEval and Promptfoo** (RAGAS reused for documents), not its own runner or report engine. Background: [framework-integrations.md](design/framework-integrations.md), [evaluation-rigor.md](design/evaluation-rigor.md).
 
@@ -11,14 +11,15 @@ Live status of every task below is in [progress.md](progress.md). Reasoning and 
 
 ## Contents
 1. [How to use this roadmap (for Cursor and Claude Code)](#how-to-use-this-roadmap-for-cursor-and-claude-code)
-2. [Milestones](#milestones)
-3. [Phases at a glance](#phases-at-a-glance)
-4. [Metric and benchmark rationale](#metric-and-benchmark-rationale)
-5. Phase plans with build tasks: [0](#phase-0-set-up) · [1](#phase-1-design) · [2](#phase-2-fixtures-the-exam-paper) · [2b](#phase-2b-seeded-fixtures-contamination-guard) · [3](#phase-3-harness-core-and-patched-argus) · [3b](#phase-3b-evaluation-rigor) · [4](#phase-4-first-report-through-deepeval-and-promptfoo) · [5](#phase-5-validate-and-decide) · [6](#phase-6-optional-bfsi-document-pack) · [6b](#phase-6b-optional-qvac-runtime) · [7](#phase-7-open-source) · [8](#phase-8-optional-heavier-models-on-external-compute) · [Later](#later-not-scheduled)
-6. [Dependency graph](#dependency-graph)
-7. [Risks and mitigations](#risks-and-mitigations)
-8. [Best practices](#best-practices-we-follow)
-9. [Open-source readiness checklist](#open-source-readiness-checklist)
+2. [Who owns what](#who-owns-what)
+3. [Milestones](#milestones)
+4. [Phases at a glance](#phases-at-a-glance)
+5. [Metric and benchmark rationale](#metric-and-benchmark-rationale)
+6. Phase plans with build tasks: [0](#phase-0-set-up) · [1](#phase-1-design) · [2](#phase-2-fixtures-the-exam-paper) · [2b](#phase-2b-seeded-fixtures-contamination-guard) · [3](#phase-3-harness-core-and-patched-argus) · [3b](#phase-3b-evaluation-rigor) · [4](#phase-4-first-report-through-deepeval-and-promptfoo) · [5](#phase-5-validate-and-decide) · [6](#phase-6-optional-bfsi-document-pack) · [6b](#phase-6b-optional-qvac-runtime) · [7](#phase-7-open-source) · [8](#phase-8-optional-heavier-models-on-external-compute) · [Later](#later-not-scheduled)
+7. [Dependency graph](#dependency-graph)
+8. [Risks and mitigations](#risks-and-mitigations)
+9. [Best practices](#best-practices-we-follow)
+10. [Open-source readiness checklist](#open-source-readiness-checklist)
 
 ---
 
@@ -41,16 +42,42 @@ Every build task has an ID (`P3b-1`), and the same ID is used in [progress.md](p
 
 ---
 
+## Who owns what
+
+Live board: [progress.md](progress.md) § "Who does what". Summary as of 7 Dec 2026:
+
+### You (Abhishek) — this week if you want a real demo path
+| ID | Action | Why it matters |
+| --- | --- | --- |
+| **P3-4** | Land `argus-fixes/` on Skopaq-AI/skopaq; send merged SHA | Unblocks M1 patched re-run |
+| **P0-5** | Register Mac Mini runner; `MAC_RUNNER=on` | Unattended model runs / Mac CI |
+| **P0-4** | Branch protection on `main` | Safer agent merges |
+| *(secret)* | `ANTHROPIC_API_KEY` for Claude PR review (only secret the workflow reads) | Reviews already wired (PR #11); missing key fails `review` |
+| **P0-6** | TCS open-source question in writing | Only blocks public release (M5) |
+
+Later **[you]** only: P1-5 book conversations; P2b-4 held-out seeds; P5-2 / P5-4 validate + decide; P7-6 / P7-8 public safety + flip; P8-4 heavy-model budget; P6b-5 Tether reply.
+
+### Agents (Cursor / Claude Code) — can start now, no wait
+Parallel tracks while you clear P3-4 / P0-5:
+
+1. **Rigor:** P3b-1 → P3-10 → P3b-2 → P3b-3 / P3b-4 / P3b-5 / P3b-9 / P3b-10  
+2. **Fixtures:** P2-4 → P2-5 → P2-6 → P2-9 (toward 30+30 cases)  
+3. **Hardening:** P3-5, P3-6, P0-7, P2-8, P4-2, P1-3, P1-4, P2-7, P2b-1..3, P3-11  
+
+After **P3-4:** agent does P3-7 (re-pin). After **P0-5** (or a manual Mac session): **[Mac]** P3-8, P3-9, P3-12, P3b-6, P3b-7, P4-3, P4-4.
+
+---
+
 ## Milestones
 
 | ID | Milestone | Exit criteria | Target | Status |
 | --- | --- | --- | --- | --- |
-| **M0** | Foundation | Hosted CI green on every push; Argus pinned; decisions log and rules in place | 30 Nov | Done (PRs #1 to #8) |
-| **M1** | First trustworthy unattended run | 2 anchor models on the **patched** Argus pin, unattended, resumable; a re-run with the same seed gives the same scores or the noise is documented | 13 Dec | Partly: first live run done on the unpatched pin (PR #3) |
-| **M2** | Credible ranking | 4 candidate models × k=5 repeats × ≥30 bug + ≥30 cosmetic distinct heal cases; every rate has a Wilson CI; pass^k, p95 and worst-fixture shown | 3 Jan | Not started (`forge.stats` exists) |
+| **M0** | Foundation | Hosted CI green on every push; Argus pinned; decisions log and rules in place | 30 Nov | Done (PRs #1 to #11) |
+| **M1** | First trustworthy unattended run | 2 anchor models on the **patched** Argus pin, unattended, resumable; a re-run with the same seed gives the same scores or the noise is documented | 13 Dec | Blocked on **P3-4** (you); first live run was on unpatched pin (PR #3) |
+| **M2** | Credible ranking | 4 candidate models × k=5 repeats × ≥30 bug + ≥30 cosmetic distinct heal cases; every rate has a Wilson CI; pass^k, p95 and worst-fixture shown | 3 Jan | Agent can build rigor + fixtures now; Mac run waits on M1 |
 | **M3** | First report | The M2 run shown as a Promptfoo matrix and a DeepEval run; `forge report` deleted; findings paragraph written | 10 Jan | Integrations coded, not yet run for real |
-| **M4** | Go / change / stop | Report shown in 5 validation conversations; decision logged | 17 Jan | Not started |
-| **M5** | Public release | Open-source checklist all ticked; TCS answer allows it | After M4 | Not started |
+| **M4** | Go / change / stop | Report shown in 5 validation conversations; decision logged | 17 Jan | Needs **[you]** for conversations |
+| **M5** | Public release | Open-source checklist all ticked; TCS answer allows it | After M4 | Needs **[you]** P0-6 + flip |
 | M6 (optional) | Second domain | BFSI document pack scored with the same rigor | After M4, if tokens allow | Not started |
 
 Self-assessment targets: 4.6/10 today, **≥6.5 at M2**, ≥7.5 at M3 ([self-assessment](assessments/slm-forge-self-assessment.md)).
@@ -61,18 +88,18 @@ Self-assessment targets: 4.6/10 today, **≥6.5 at M2**, ≥7.5 at M3 ([self-ass
 
 | Phase | Dates (target) | Outcome | Gate | Status |
 | --- | --- | --- | --- | --- |
-| 0. Set up | 30 Nov to 6 Dec | Repo, CI, rules, runner, pins | Both CI lanes green; TCS question sent | Hosted lane done; Mac lane and TCS pending |
-| 1. Design | 1 to 6 Dec | Schemas frozen at v1; design reviewed fresh | Result schema v1 validated in tests; review findings closed | Designs written and accepted; schema and review pending |
-| 2. Fixtures | 1 to 13 Dec | 2 own apps + TodoMVC with answer keys; bug taxonomy | Every variant behaves as labelled (self-test) | shop-lite + TodoMVC done; loan-form, auth, taxonomy pending |
-| 2b. Seeded fixtures | 14 to 27 Dec | Surface randomized from a seed; held-out seeds | Same answer key passes for 10 seeds | Not started |
-| 3. Harness core | 1 to 13 Dec | Patched Argus pin; reproducible runs; per-tier models | **M1** | Collector done; first live run done; patched re-run pending |
-| 3b. Rigor | 7 Dec to 3 Jan | `--repeat k`, aggregates with CIs and tails, 30+30 cases, candidate-set run | **M2** | Code for repeat, aggregates and the qualify verdict is in; the Mac candidate-set run is not |
-| 4. First report | 4 to 10 Jan | Results in DeepEval and Promptfoo; `forge report` removed; Mac eval workflow | **M3** | Integrations done in unit tests |
-| 5. Validate + decide | 11 to 17 Jan | 5 conversations; go/change/stop | **M4** | Not started |
+| 0. Set up | 30 Nov to 6 Dec | Repo, CI, rules, runner, pins | Both CI lanes green; TCS question sent | Hosted lane done; **[you]** Mac lane, branch protection, TCS still pending |
+| 1. Design | 1 to 6 Dec | Schemas frozen at v1; design reviewed fresh | Result schema v1 validated in tests; review findings closed | Schema v1 done (PR #10); fresh-context review + Promptfoo granularity still open |
+| 2. Fixtures | 1 to 13 Dec | 2 own apps + TodoMVC with answer keys; bug taxonomy | Every variant behaves as labelled (self-test) | shop-lite + TodoMVC done; taxonomy, loan-form, admin-table, auth pending (**agent**) |
+| 2b. Seeded fixtures | 14 to 27 Dec | Surface randomized from a seed; held-out seeds | Same answer key passes for 10 seeds | Not started (**agent** + **[you]** held-out) |
+| 3. Harness core | 1 to 13 Dec | Patched Argus pin; reproducible runs; per-tier models | **M1** | Collector + first live run done; **[you]** P3-4 blocks patched re-run |
+| 3b. Rigor | 7 Dec to 3 Jan | `--repeat k`, aggregates with CIs and tails, 30+30 cases, candidate-set run | **M2** | Code for repeat, aggregates and the qualify verdict is in (PR #13); the Mac candidate-set run is not |
+| 4. First report | 4 to 10 Jan | Results in DeepEval and Promptfoo; `forge report` removed; Mac eval workflow | **M3** | Integrations done in unit tests; real runs need Mac |
+| 5. Validate + decide | 11 to 17 Jan | 5 conversations; go/change/stop | **M4** | Not started (**[you]**) |
 | 6. BFSI pack (optional) | 18 Jan onward | Document pack with field, trap and faithfulness scores | **M6** | Not started |
 | 6b. QVAC runtime (optional) | With Phase 6 | Same model on Ollama and QVAC | Runtime in every row | Assessed only |
-| 7. Open source | After M4 | Public repo, Apache-2.0 | **M5** | Not started |
-| 8. Heavier models (optional) | After M3, only by decision | 7B to 14B anchors on rented or hosted compute | Rows tagged with provider and hardware | Not started |
+| 7. Open source | After M4 | Public repo, Apache-2.0 | **M5** | Not started (**[you]** gate) |
+| 8. Heavier models (optional) | After M3, only by decision | 7B to 14B anchors on rented or hosted compute | Rows tagged with provider and hardware | Not started (**[you]** decide first) |
 
 ---
 
@@ -153,7 +180,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | ID | Task | Est. | Status |
 | --- | --- | --- | --- |
 | P1-1 | `eval-harness.md`, `framework-integrations.md`, `evaluation-rigor.md`, `runners.md` written | done | done |
-| P1-2 | Result row and manifest schema v1 | 2 h | done |
+| P1-2 | Result row and manifest schema v1 | done | done (PR #10) |
 | P1-3 | Fresh-context review of the design docs | 1 h | todo |
 | P1-4 | Close the Promptfoo granularity question | 0.5 h | todo |
 | P1-5 | **[you]** Book the first 3 of 10 validation conversations | 1 h | todo |
@@ -307,7 +334,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 - **Done when:** `target validate` green; decision logged ("scores before and after this pin are not comparable").
 
 #### P3-8 [Mac] Re-run anchors on the patched pin
-- **Depends on:** P3-7, P0-5.
+- **Depends on:** P3-7, and either P0-5 (self-hosted runner) **or** a manual Mac Mini session with Docker + Ollama.
 - **Do:** `uv run forge run targets/argus --models ollama/qwen2.5:3b,ollama/llama3.2:3b --seed 0` on the Mac.
 - **Done when:** `docs/results/<date>-patched-argus.md` has a before/after table against PR #3 and a list of new failure examples; learnings entry added.
 
@@ -582,7 +609,7 @@ P2-5 ─► P2b-2 renderer ─► P2b-3 CI
 P6-2 runtime ─► P6b-*
 ```
 
-**Critical path to M2:** P3-4 (you) → P3-7 → P3-8, in parallel with P1-2 → P3b-1 → P3b-2 and P2-4 → P2-5/P2-6/P2-9 → P3b-5, all joining at P3b-7. The only blockers that need you are P0-5 (runner) and P3-4 (Argus push).
+**Critical path to M2:** P3-4 (you) → P3-7 → P3-8, in parallel with P3b-1 → P3b-2 and P2-4 → P2-5/P2-6/P2-9 → P3b-5, all joining at P3b-7. The only blockers that need you for M1/M2 are **P0-5** (runner) and **P3-4** (Argus push). Agents should not idle on those: ship the parallel rigor and fixture track now (see [Who owns what](#who-owns-what)).
 
 ---
 
