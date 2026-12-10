@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from forge.bridge import BridgeClient
 from forge.report.markdown import render
 from forge.runner import RunConfig, Runner
@@ -83,3 +85,38 @@ def test_report_calls_out_false_heals(fake_target: Target, tmp_path: Path) -> No
     assert "| `ollama/good` | pass | pass | pass |" in md
     assert "| `ollama/sloppy` | fail | fail | fail |" in md
     assert "## Reproduce" in md
+
+
+def test_resume_carries_spend_forward(fake_target: Target, tmp_path: Path) -> None:
+    tight = fake_target.model_copy(update={"budget_usd": 0.0025})
+    store = _run(tight, tmp_path, ["ollama/good"])
+    spent, rows = store.read_manifest()["spent_usd"], len(store.rows())
+    assert spent >= 0.0025
+    _run(tight, tmp_path, ["ollama/good"])  # resume: budget already used, so no new calls
+    assert len(store.rows()) == rows
+    assert store.read_manifest()["spent_usd"] == spent
+
+
+def test_interrupted_run_keeps_spend(fake_target: Target, tmp_path: Path) -> None:
+    store = RunStore(tmp_path, "r1")
+    config = RunConfig(
+        target=fake_target,
+        target_dir=ARGUS,
+        models=["ollama/good"],
+        fixtures=["shop-lite"],
+        stages=["discover", "generate", "heal"],
+        store=store,
+    )
+    calls = 0
+
+    def log(_: str) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 3:  # after the paid discover call, before the run finishes
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        Runner(config, BridgeClient(fake_target.bridge, cwd=ROOT), log=log).run()
+    manifest = store.read_manifest()
+    assert "finished_at" not in manifest or manifest.get("finished_at") is None
+    assert (manifest.get("spent_usd") or 0) > 0

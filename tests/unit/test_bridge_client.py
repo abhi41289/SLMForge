@@ -35,6 +35,13 @@ def test_error_field_raises_except_for_execute() -> None:
     assert data["status"] == "failed"
 
 
+def test_failed_call_spend_still_counts_toward_the_budget() -> None:
+    c = _client('print(\'{"error": "boom", "usage": {"cost_usd": 0.25}}\')')
+    with pytest.raises(BridgeError, match="boom"):
+        c.call({"op": "generate"})
+    assert c.spent_usd == 0.25
+
+
 def test_timeout_is_an_error() -> None:
     c = BridgeClient(Bridge(command=[sys.executable, "-c", "import time; time.sleep(3)"], timeout_s=1), cwd=ROOT)
     with pytest.raises(BridgeError, match="timed out"):

@@ -1,6 +1,6 @@
 # Progress tracker
 
-Updated: 2026-12-07. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
+Updated: 2026-12-09. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
 
 Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = needs Abhishek. **[Mac]** = needs the Mac Mini with Ollama. **[agent]** = Cursor / Claude Code can do unblocked.
 
@@ -92,8 +92,9 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 ### Phase 1: Design
 | ID | Task | Owner | Status | Where |
 | --- | --- | --- | --- | --- |
-| P1-1 | Design docs (harness, integrations, rigor, runners) | agent | done | `docs/design/` |
+| P1-1 | Design docs (harness, integrations, rigor, runners); eval-harness v2 with full schemas and formulas | agent | done | `docs/design/`, PR #14 |
 | P1-2 | Result row and manifest schema v1 | agent | done | PR #10 |
+| P1-6 | `run_id` on rows (gap G13) | agent | todo | |
 | P1-3 | Fresh-context review | agent | todo | |
 | P1-4 | Promptfoo granularity decision | agent | todo | |
 | P1-5 | **[you]** Book 3 validation conversations | you | todo | |
@@ -131,18 +132,20 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 | P3-7 | Re-pin Argus to the fixed commit | agent | todo (needs P3-4) | |
 | P3-8 | **[Mac]** Re-run anchors on patched pin | Mac | todo (needs P3-7, P0-5 or manual Mac run) | |
 | P3-9 | **[Mac]** Determinism check | Mac | todo | |
-| P3-10 | `error_rate` metric | agent | todo | |
+| P3-10 | `error_rate` metric | agent | in progress: in `cases.summarize` and `forge.aggregate`; integrations not yet | PR #14 |
 | P3-11 | Argus healer-guard proposal text | agent | todo (you post the issue) | |
 | P3-12 | **[Mac]** One cloud reference run | Mac | todo | |
+| P3-13 | Heal initial-status guard (gap G5, decision D3) | agent | todo | |
+| P3-14 | Generate-call errors as cases; `valid_spec_rate` excludes errors (gaps G8, G14) | agent | todo | |
 
 ### Phase 3b: Evaluation rigor
 | ID | Task | Owner | Status | Where |
 | --- | --- | --- | --- | --- |
 | P3b-0 | `forge.stats` | agent | done | PR #5 |
 | P3b-1 | `--repeat k` with trial index | agent | todo | |
-| P3b-2 | Aggregates module | agent | todo | |
+| P3b-2 | Aggregates module | agent | done (`forge.aggregate`; trial-aware, waits on P3b-1 for real repeats) | PR #14 |
 | P3b-3 | Aggregates in DeepEval and Promptfoo | agent | todo | |
-| P3b-4 | Minimum evidence rule | agent | todo | |
+| P3b-4 | Minimum evidence rule | agent | in progress: evidence label in `forge.aggregate`; `min_cases` not yet in target.yaml | PR #14 |
 | P3b-5 | Case-count check | agent | todo | |
 | P3b-6 | **[Mac]** Verify candidate set v1 | Mac | todo | |
 | P3b-7 | **[Mac]** Candidate-set run | Mac | todo | |
@@ -171,9 +174,10 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 | 8. Heavier models on external compute (P8-1..5), optional | agent + **[you]** budget decision | todo; needs a decision first |
 
 ## Next up for an agent (no blockers)
-In this order; each is one PR:
-1. **P3b-1** `--repeat k` with trial index.
-2. **P3-10** `error_rate`, then **P3b-2** aggregates.
+Gap list with evidence: [design/gap-analysis-2026-12-09.md](design/gap-analysis-2026-12-09.md). In this order; each is one PR:
+0. **P1-3** fresh-context review of eval-harness v2; accept or change decisions D1 to D5 (`decisions.md`), then switch the integrations to `forge.aggregate` (**P3b-3**).
+1. **P3b-1** `--repeat k` with trial index (`latest_rows` already keys on trial).
+2. **P3-13**, **P3-14**, **P1-6** (after D1 to D5).
 3. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
 4. **P2-6** loan-form app, **P2-9** admin-table app.
 5. **P3b-3**, **P3b-4**, **P3b-5**, **P3b-9**, **P3b-10**.
@@ -184,7 +188,8 @@ Skip **P4-2** until first-run raw rows/manifest are available.
 ## Done log
 | Date | What | Where |
 | --- | --- | --- |
-| 7 Dec | Ownership split: you vs agent vs Mac; progress/roadmap refreshed after PRs #10–#11 | this PR |
+| 9 Dec | Gap analysis (26 gaps); eval-harness v2 (schemas, formulas, aggregation, report sections); `forge.aggregate` (Wilson on distinct cases, pass^k, worst fixture, evidence, call-level p50/p95, error rate); `latest_rows` keys on trial | PR #14 |
+| 7 Dec | Ownership split: you vs agent vs Mac; progress/roadmap refreshed after PRs #10–#11 | PR #12 |
 | 3 Dec | Automated AI PR review (Claude Code Action); needs `ANTHROPIC_API_KEY` | PR #11 |
 | 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | PR #10 |
 | 1 Dec | Roadmap rewritten with task IDs, acceptance criteria, metric rationale, dependency graph, risks and an optional heavier-models phase; progress tracker restructured | PR #9 |

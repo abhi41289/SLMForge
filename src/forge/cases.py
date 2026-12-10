@@ -45,6 +45,7 @@ class EvalCase:
     expected: str
     usage: dict[str, float] = field(default_factory=dict)
     detail: dict[str, Any] = field(default_factory=dict)
+    trial: int = 0
 
 
 def cases_from_rows(
@@ -78,6 +79,7 @@ def _base(row: dict[str, Any]) -> dict[str, Any]:
         "outcome": row["outcome"],
         "usage": {k: float(v) for k, v in row.get("usage", {}).items()},
         "detail": row.get("detail", {}),
+        "trial": int(row.get("trial", 0)),
     }
 
 
@@ -160,7 +162,11 @@ def _heal_case(row: dict[str, Any]) -> EvalCase:
 
 
 def summarize(cases: list[EvalCase]) -> dict[str, float]:
-    """Mean score per metric, plus false_heal_rate (share of real-bug cases that ended passing)."""
+    """Mean score per metric, false_heal_rate (share of real-bug cases that ended passing) and error_rate.
+
+    Legacy rule: error cases stay in each metric's denominator. ``forge.aggregate`` applies the
+    proposed v2 rule (errors excluded and reported separately); see docs/design/eval-harness.md §9.1.
+    """
     out: dict[str, float] = {}
     for metric in METRICS:
         scores = [c.score for c in cases if c.metric == metric]
@@ -169,6 +175,8 @@ def summarize(cases: list[EvalCase]) -> dict[str, float]:
     bugs = [c for c in cases if c.metric == BUG_CATCH]
     if bugs:
         out["false_heal_rate"] = sum(1 for c in bugs if c.outcome == "passed") / len(bugs)
+    if cases:
+        out["error_rate"] = sum(1 for c in cases if c.outcome == "error") / len(cases)
     return out
 
 
