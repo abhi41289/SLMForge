@@ -11,10 +11,10 @@ prompts:
 providers:
   - id: file://targets/argus/evals/forge_provider.py
     label: qwen2.5:3b
-    config: {target: targets/argus, model: ollama/qwen2.5:3b}
+    config: {target: targets/argus, model: ollama/qwen2.5:3b, repeat: 5}
   - id: file://targets/argus/evals/forge_provider.py
     label: llama3.2:3b
-    config: {target: targets/argus, model: ollama/llama3.2:3b}
+    config: {target: targets/argus, model: ollama/llama3.2:3b, repeat: 5}
 
 tests:
   - description: shop-lite discover

@@ -44,5 +44,6 @@ def test_failed_call_spend_still_counts_toward_the_budget() -> None:
 
 def test_timeout_is_an_error() -> None:
     c = BridgeClient(Bridge(command=[sys.executable, "-c", "import time; time.sleep(3)"], timeout_s=1), cwd=ROOT)
-    with pytest.raises(BridgeError, match="timed out"):
+    with pytest.raises(BridgeError, match="timed out") as caught:
         c.call({"op": "discover"})
+    assert caught.value.seconds >= 1

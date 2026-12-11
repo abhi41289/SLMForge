@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -48,10 +49,10 @@ def passes(metric: str, value: float, threshold: float) -> bool:
 
 
 def latest_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep the last row per (model, fixture, stage, case, trial); resumed runs may retry errors."""
+    """Keep the last row per (model, fixture, stage, case, trial). Resumed runs may retry errors."""
     latest: dict[tuple[str, str, str, str, int], dict[str, Any]] = {}
     for row in rows:
-        latest[(row["model"], row["fixture"], row["stage"], row["case"], int(row.get("trial", 0)))] = row
+        latest[(row["model"], row["fixture"], row["stage"], row["case"], int(row.get("trial") or 0))] = row
     return list(latest.values())
 
 
@@ -75,27 +76,105 @@ def score_run(rows: list[dict[str, Any]], fixtures_dir: Path) -> dict[str, Model
             fx = [r for r in mine if r["fixture"] == fixture]
             disc = [r for r in fx if r["stage"] == "discover"]
             if disc:
-                flows = disc[0]["detail"].get("flows", []) if disc[0]["outcome"] == "ok" else []
-                ms.flows[fixture] = score_flows(flows, key.flows)
+                flow_scores = []
+                for trial_rows in _by_trial(disc).values():
+                    row = trial_rows[0]
+                    flows = row["detail"].get("flows", []) if row["outcome"] == "ok" else []
+                    flow_scores.append(score_flows(flows, key.flows))
+                ms.flows[fixture] = _mean_flows(flow_scores)
             gen = [r for r in fx if r["stage"] == "generate" and r["case"] != "specs"]
             gen_header = [r for r in fx if r["stage"] == "generate" and r["case"] == "specs"]
             if gen or gen_header:
-                cases = [SpecCase(r["detail"].get("spec", {}), r["outcome"]) for r in gen]
-                ms.specs[fixture] = score_specs(cases, key.flows)
+                by_trial = _by_trial(gen)
+                trial_ids = sorted(set(by_trial) | set(_by_trial(gen_header)))
+                spec_scores = [
+                    score_specs(
+                        [SpecCase(r["detail"].get("spec", {}), r["outcome"]) for r in by_trial.get(trial, [])],
+                        key.flows,
+                    )
+                    for trial in trial_ids
+                ]
+                ms.specs[fixture] = _mean_specs(spec_scores)
             heal = [r for r in fx if r["stage"] == "heal"]
             if heal:
-                ms.heal[fixture] = score_heal(
-                    [
-                        HealCase(
-                            variant=r["detail"]["variant"],
-                            spec=r["detail"]["spec_id"],
-                            kind=r["detail"]["kind"],
-                            final_status=r["outcome"],
-                        )
-                        for r in heal
-                    ]
-                )
+                heal_scores = [
+                    score_heal(
+                        [
+                            HealCase(
+                                variant=r["detail"]["variant"],
+                                spec=r["detail"]["spec_id"],
+                                kind=r["detail"]["kind"],
+                                final_status=r["outcome"],
+                            )
+                            for r in trial_rows
+                        ]
+                    )
+                    for trial_rows in _by_trial(heal).values()
+                ]
+                ms.heal[fixture] = _mean_heals(heal_scores)
     return out
+
+
+def _by_trial(rows: list[dict[str, Any]]) -> dict[int, list[dict[str, Any]]]:
+    grouped: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        grouped[int(row.get("trial") or 0)].append(row)
+    return grouped
+
+
+def _mean_flows(scores: list[FlowScore]) -> FlowScore:
+    if len(scores) == 1:
+        return scores[0]
+    matched = set(scores[0].matched)
+    missed: set[str] = set()
+    for score in scores:
+        matched &= set(score.matched)
+        missed |= set(score.missed)
+    return FlowScore(
+        recall=_mean([s.recall for s in scores]),
+        critical_recall=_mean([s.critical_recall for s in scores]),
+        precision=_mean([s.precision for s in scores]),
+        matched=tuple(sorted(matched)),
+        missed=tuple(sorted(missed)),
+        unmatched_found=max(s.unmatched_found for s in scores),
+    )
+
+
+def _mean_specs(scores: list[SpecScore]) -> SpecScore:
+    if len(scores) == 1:
+        return scores[0]
+    covered = set(scores[0].covered)
+    for score in scores[1:]:
+        covered &= set(score.covered)
+    return SpecScore(
+        total=max(s.total for s in scores),
+        valid_rate=_mean([s.valid_rate for s in scores]),
+        healthy_pass_rate=_mean([s.healthy_pass_rate for s in scores]),
+        flow_coverage=_mean([s.flow_coverage for s in scores]),
+        covered=tuple(sorted(covered)),
+    )
+
+
+def _mean_heals(scores: list[HealScore]) -> HealScore:
+    if len(scores) == 1:
+        return scores[0]
+    hidden: list[str] = []
+    seen: set[str] = set()
+    for score in scores:
+        for name in score.false_heals:
+            if name not in seen:
+                seen.add(name)
+                hidden.append(name)
+    cosmetic = [s.heal_success_rate for s in scores if s.cosmetic_cases]
+    bugs = [s for s in scores if s.bug_cases]
+    return HealScore(
+        cosmetic_cases=max(s.cosmetic_cases for s in scores),
+        bug_cases=max(s.bug_cases for s in scores),
+        heal_success_rate=_mean(cosmetic) if cosmetic else 0.0,
+        false_heal_rate=_mean([s.false_heal_rate for s in bugs]) if bugs else 0.0,
+        correct_fail_rate=_mean([s.correct_fail_rate for s in bugs]) if bugs else 0.0,
+        false_heals=tuple(hidden),
+    )
 
 
 def _mean(values: list[float]) -> float:

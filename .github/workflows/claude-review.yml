@@ -17,10 +17,19 @@ jobs:
       pull-requests: write
       issues: write
       id-token: write
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
+      - name: Skip when ANTHROPIC_API_KEY is unset
+        if: env.ANTHROPIC_API_KEY == ''
+        run: |
+          echo "ANTHROPIC_API_KEY is not set. Skipping Claude review."
+          echo "Add the secret under Settings > Secrets and variables > Actions to enable it."
       - uses: actions/checkout@v4
+        if: env.ANTHROPIC_API_KEY != ''
         with: { fetch-depth: 1 }
       - uses: anthropics/claude-code-action@v1
+        if: env.ANTHROPIC_API_KEY != ''
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           # Cloud Agent / Cursor pushes are GitHub App bots; without this the job fails with

@@ -7,6 +7,7 @@ which framework displays it.
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -30,11 +31,12 @@ DEFAULT_FLOW_RECALL = 0.75
 class EvalCase:
     """One scored unit: a discovery, a generated spec, or a heal attempt."""
 
-    id: str  # model|fixture|stage|case
+    id: str  # model|fixture|stage|case|trial
     model: str
     fixture: str
     stage: str
     case: str
+    trial: int
     outcome: str  # the stored row outcome: ok | passed | failed | invalid | error
     metric: str
     score: float
@@ -45,7 +47,6 @@ class EvalCase:
     expected: str
     usage: dict[str, float] = field(default_factory=dict)
     detail: dict[str, Any] = field(default_factory=dict)
-    trial: int = 0
 
 
 def cases_from_rows(
@@ -58,7 +59,11 @@ def cases_from_rows(
     for row in latest_rows(rows):
         stage, case = row["stage"], row["case"]
         if stage == "generate" and case == "specs":
-            continue  # header row: count only, scored through its spec rows
+            if row["outcome"] == "error":
+                out.append(_spec_case(row))  # a crashed generation is an error, not a silent skip
+            elif (row.get("detail") or {}).get("count") == 0:
+                out.append(_empty_generation(row))  # specs=[] must stay visible; an omitted count is not
+            continue  # a header with specs is counted through those spec rows
         key = keys.setdefault(row["fixture"], load_answer_key(fixtures_dir / row["fixture"]))
         if stage == "discover":
             out.append(_discover_case(row, key, thresholds.get("flow_recall", DEFAULT_FLOW_RECALL)))
@@ -70,16 +75,17 @@ def cases_from_rows(
 
 
 def _base(row: dict[str, Any]) -> dict[str, Any]:
+    trial = int(row.get("trial") or 0)
     return {
-        "id": "|".join([row["model"], row["fixture"], row["stage"], row["case"]]),
+        "id": "|".join([row["model"], row["fixture"], row["stage"], row["case"], str(trial)]),
         "model": row["model"],
         "fixture": row["fixture"],
         "stage": row["stage"],
         "case": row["case"],
+        "trial": trial,
         "outcome": row["outcome"],
         "usage": {k: float(v) for k, v in row.get("usage", {}).items()},
         "detail": row.get("detail", {}),
-        "trial": int(row.get("trial", 0)),
     }
 
 
@@ -137,6 +143,16 @@ def _spec_case(row: dict[str, Any]) -> EvalCase:
     )
 
 
+def _empty_generation(row: dict[str, Any]) -> EvalCase:
+    """A generation that returned no specs is one failed case for that fixture."""
+    detail = dict(row.get("detail") or {})
+    detail["error"] = "generated no specs"
+    failed = dict(row)
+    failed["outcome"] = "failed"
+    failed["detail"] = detail
+    return _spec_case(failed)
+
+
 def _heal_case(row: dict[str, Any]) -> EvalCase:
     d = row["detail"]
     kind = d.get("kind", "bug")
@@ -162,22 +178,37 @@ def _heal_case(row: dict[str, Any]) -> EvalCase:
 
 
 def summarize(cases: list[EvalCase]) -> dict[str, float]:
-    """Mean score per metric, false_heal_rate (share of real-bug cases that ended passing) and error_rate.
+    """Mean score per metric, plus false_heal_rate and error_rate.
 
-    Legacy rule: error cases stay in each metric's denominator. ``forge.aggregate`` applies the
-    proposed v2 rule (errors excluded and reported separately); see docs/design/eval-harness.md §9.1.
+    Errors are counted only in ``error_rate``. They are left out of every other
+    rate, including the false-heal numerator and denominator.
     """
     out: dict[str, float] = {}
+    scored = [c for c in cases if c.outcome != "error"]
     for metric in METRICS:
-        scores = [c.score for c in cases if c.metric == metric]
+        scores = [c.score for c in scored if c.metric == metric]
         if scores:
             out[metric] = sum(scores) / len(scores)
-    bugs = [c for c in cases if c.metric == BUG_CATCH]
+    bugs = [c for c in scored if c.metric == BUG_CATCH]
     if bugs:
         out["false_heal_rate"] = sum(1 for c in bugs if c.outcome == "passed") / len(bugs)
+    elif any(c.metric == BUG_CATCH for c in cases):
+        out["false_heal_rate"] = 0.0
     if cases:
         out["error_rate"] = sum(1 for c in cases if c.outcome == "error") / len(cases)
     return out
+
+
+def generation_call_seconds(rows: list[dict[str, Any]]) -> dict[tuple[str, str], list[float]]:
+    """Seconds spent on the generation call itself, keyed by (model, stage).
+
+    Those rows are not distinct cases. The stage time budget still applies to them.
+    """
+    out: dict[tuple[str, str], list[float]] = defaultdict(list)
+    for row in latest_rows(rows):
+        if row["stage"] == "generate" and row["case"] == "specs":
+            out[(row["model"], "generate")].append(float(row.get("usage", {}).get("seconds", 0.0)))
+    return dict(out)
 
 
 def load_run_cases(run_dir: str | Path, target_dir: str | Path) -> list[EvalCase]:

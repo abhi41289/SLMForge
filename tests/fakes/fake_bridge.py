@@ -65,7 +65,9 @@ def main() -> int:
         resp = {"status": "passed" if _passes(req["spec"]) else "failed", "error": None}
     elif op == "heal":
         spec = req["spec"]
-        if _passes(spec):
+        if "crash" in model and spec.get("id") == "s-cart":
+            resp = {"error": "boom"}
+        elif _passes(spec):
             resp = {"initial_status": "passed", "final_status": "passed", "attempts": []}
         else:
             first = next(s["target"] for s in spec["steps"] if s["action"] == "goto")

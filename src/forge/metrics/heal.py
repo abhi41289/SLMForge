@@ -31,8 +31,9 @@ def expected_outcome(kind: Kind) -> str:
 
 
 def score_heal(cases: list[HealCase]) -> HealScore:
-    cosmetic = [c for c in cases if c.kind == "cosmetic"]
-    bugs = [c for c in cases if c.kind == "bug"]
+    # Crashes are not model failures: leave them out of both rates.
+    cosmetic = [c for c in cases if c.kind == "cosmetic" and c.final_status != "error"]
+    bugs = [c for c in cases if c.kind == "bug" and c.final_status != "error"]
     healed = [c for c in cosmetic if c.final_status == "passed"]
     hidden = [c for c in bugs if c.final_status == "passed"]
     caught = [c for c in bugs if c.final_status == "failed"]

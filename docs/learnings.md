@@ -4,6 +4,21 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ---
 
+## 2026-12-07: A recommendation is a verdict, and thin evidence is not a pass
+
+**What changed.** `forge run --repeat k` stores a trial index and resumes at the stored repeat count. `forge recommend` is the stage verdict. DeepEval and Promptfoo reasons carry the Wilson interval, pass^k and p95 for one metric; an assertion there can pass while `forge recommend` rejects the model on another bar, such as pass^5 or latency. Crashes are `error_rate` and no longer move the false-heal rate.
+
+**Learnings.**
+- **The first live run cannot be turned into a recommendation.** 3 bug cases and 3 cosmetic cases per model, one trial, is below the floor. The honest output is `insufficient evidence (n=3 < 30)`, not "0 false heals, so it qualifies".
+- **pass^5 is a different question from the average.** A single lucky trial can clear the rate bar and still fail pass^5. Qualifying therefore requires `--repeat 5`.
+- **What still has to happen on the Mac, in order.** Land the Argus fixes (P3-4), register the runner (P0-5), re-run the anchors on the patched pin (P3-8), then `forge run targets/argus --models <candidates> --repeat 5` and `forge recommend targets/argus`. Until shop-lite, loan-form and admin-table reach 30 + 30 distinct heal cases, the verdict stays "insufficient evidence" even if every planted bug is caught.
+- **A leftover partial case is not the repeat count.** After 30 cases finish all 5 trials, one extra spec with a single trial no longer makes the verdict say "need 5 repeats". Below the floor, or on discovery (no floor), one unfinished fixture still blocks the verdict.
+- **An empty generation stays in the score.** `specs=[]` is one failed case for that fixture. A header that omits `count` is still counted through its spec rows.
+- **Promptfoo stores one directory per model and repeat** (`ollama_qwen2.5_3b-r5`). A repeat-5 config does not resume a leftover repeat-1 directory. DeepEval reads the same latest generation-call seconds as `forge recommend`, so an 800s generation fails the 600s budget in both places.
+- **An empty generation is finished evidence.** One trial that returns no specs disqualifies generate, even when the other fixture has 30 complete cases. A partial extra spec still does not reset the repeat count.
+- **Resume finishes the same collection.** A different pin, seed, or fixture hash is refused, including a change from a pin to no pin. The generation header stores the specs and the fixture URL the runner used. Resume rewrites only a `goto` target or `start_url` on that exact origin, so a longer port is left alone. A header with specs but no fixture URL and no discovery address is refused before the bridge starts. Promptfoo cells stay per-fixture metric checks; `forge recommend` is still the stage verdict.
+
+**2026-12-07, Claude review check:** the action fails on Cursor Cloud Agent PRs unless `allowed_bots` includes `cursor`, and it also fails when `ANTHROPIC_API_KEY` is empty. The workflow now allows that bot and skips cleanly when the secret is missing, so the only red check on the recommendation PR is no longer a false failure.
 ## 2026-12-07: Split "you" vs "agent" so the board stays actionable
 
 **What changed.** [progress.md](progress.md) and [roadmap.md](roadmap.md) now lead with an ownership split: Abhishek's blockers (Argus upstream, Mac runner, branch protection, Anthropic secret, TCS) vs the agent queue that can move without him (rigor, fixtures, hardening).
@@ -13,6 +28,14 @@ A running record of what we learned building SLM Forge and why the plan changed.
 - Docs drift: after PRs #10–#11, progress still said "this branch is P1-2". Done-log and milestone rows need the PR number once merged, never "this PR".
 
 **2026-12-03, PR review:** we chose Claude Code Action over PR-Agent because the repo depends on Playwright (`executor.py`, `browser` extra), so its review can judge Playwright test quality, and PR-Agent would need a separate OpenAI key.
+
+## 2026-12-10: Two aggregate modules landed in parallel
+
+**What happened.** PR #13 (qualify verdict) and PR #14 (eval-harness v2) each added `src/forge/aggregate.py` with a different `MetricAggregate`. PR #13's version drives `forge recommend` and both integrations, so it keeps the name; PR #14's proposed-rules module moved to `forge.aggregate_v2` with its tests.
+
+**Learnings.**
+- Two agents on one roadmap task ID (P3b-2) produce add/add conflicts that git cannot merge. Claim a task in progress.md before starting.
+- Reconciling the two (one `MetricAggregate`, decisions D1, D2, D4 against the 7 Dec decisions) is a design step, not a merge step. It belongs in the P1-3 review.
 
 ## 2026-12-09: Gap analysis of the harness
 
@@ -24,7 +47,7 @@ Full list: [design/gap-analysis-2026-12-09.md](design/gap-analysis-2026-12-09.md
 3. **The generate call's usage and errors lived on a header row no integration reads.** A crashed generate call would vanish. Call-level aggregates now read raw rows.
 4. **Repeats need the trial in every key.** `latest_rows` would have collapsed k trials into one; fixed before `--repeat` lands.
 
-**Effect.** New `forge.aggregate` applies the proposed rules without changing any existing score; decisions D1 to D5 are logged as proposed for the P1-3 review.
+**Effect.** New `forge.aggregate` (now `forge.aggregate_v2`, after the PR #13 merge) applies the proposed rules without changing any existing score; decisions D1 to D5 are logged as proposed for the P1-3 review.
 
 ## 2026-12-01: Count cases per model, and write tasks an agent can finish
 

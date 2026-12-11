@@ -93,7 +93,7 @@ Self-assessment targets: 4.6/10 today, **≥6.5 at M2**, ≥7.5 at M3 ([self-ass
 | 2. Fixtures | 1 to 13 Dec | 2 own apps + TodoMVC with answer keys; bug taxonomy | Every variant behaves as labelled (self-test) | shop-lite + TodoMVC done; taxonomy, loan-form, admin-table, auth pending (**agent**) |
 | 2b. Seeded fixtures | 14 to 27 Dec | Surface randomized from a seed; held-out seeds | Same answer key passes for 10 seeds | Not started (**agent** + **[you]** held-out) |
 | 3. Harness core | 1 to 13 Dec | Patched Argus pin; reproducible runs; per-tier models | **M1** | Collector + first live run done; **[you]** P3-4 blocks patched re-run |
-| 3b. Rigor | 7 Dec to 3 Jan | `--repeat k`, aggregates with CIs and tails, 30+30 cases, candidate-set run | **M2** | `forge.stats` done; rest **agent**-ready except Mac candidate run |
+| 3b. Rigor | 7 Dec to 3 Jan | `--repeat k`, aggregates with CIs and tails, 30+30 cases, candidate-set run | **M2** | Code for repeat, aggregates and the qualify verdict is in (PR #13); the Mac candidate-set run is not |
 | 4. First report | 4 to 10 Jan | Results in DeepEval and Promptfoo; `forge report` removed; Mac eval workflow | **M3** | Integrations done in unit tests; real runs need Mac |
 | 5. Validate + decide | 11 to 17 Jan | 5 conversations; go/change/stop | **M4** | Not started (**[you]**) |
 | 6. BFSI pack (optional) | 18 Jan onward | Document pack with field, trap and faithfulness scores | **M6** | Not started |
@@ -306,7 +306,7 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | P3-7 | Re-pin Argus to the fixed commit | 0.5 h | todo |
 | P3-8 | **[Mac]** Re-run both anchors on the patched pin | 1 h + Mac time | todo |
 | P3-9 | **[Mac]** Determinism check | 1 h + Mac time | todo |
-| P3-10 | `error_rate` as its own metric everywhere | 1 h | todo |
+| P3-10 | `error_rate` as its own metric everywhere | 1 h | done |
 | P3-11 | Propose the Argus healer guard upstream | 1.5 h | todo |
 | P3-12 | **[Mac]** One cloud reference run | 1 h | todo |
 
@@ -368,16 +368,16 @@ General benchmarks (MMLU, BFCL, IFEval, HumanEval) measure a model in isolation.
 | ID | Task | Est. | Status |
 | --- | --- | --- | --- |
 | P3b-0 | `forge.stats`: Wilson, pass^k, any-fail, p95, worst | done | done |
-| P3b-1 | `forge run --repeat k` with a trial index | 2 h | todo |
-| P3b-2 | Aggregates module (CIs and tails per model × stage) | 3 h | todo |
-| P3b-3 | Aggregates in DeepEval and Promptfoo output | 2 h | todo |
-| P3b-4 | Minimum-evidence rule and "insufficient evidence" label | 1 h | todo |
-| P3b-5 | Case-count check across fixtures (≥30 + 30) | 0.5 h | todo |
+| P3b-1 | `forge run --repeat k` with a trial index | 2 h | done |
+| P3b-2 | Aggregates module (CIs and tails per model × stage) | 3 h | done |
+| P3b-3 | Aggregates in DeepEval and Promptfoo output | 2 h | done |
+| P3b-4 | Minimum-evidence rule and "insufficient evidence" label | 1 h | done |
+| P3b-5 | Case-count check across fixtures (≥30 + 30) | 0.5 h | blocked |
 | P3b-6 | **[Mac]** Verify candidate set v1 tags | 1 h | todo |
 | P3b-7 | **[Mac]** Candidate-set run: 4 models × k=5 | 1 h + Mac time | todo |
 | P3b-8 | Router and cascade policy run | 3 h | todo |
-| P3b-9 | Stage time budgets for p95 | 0.5 h | todo |
-| P3b-10 | "Qualifies for stage" verdict | 1.5 h | todo |
+| P3b-9 | Stage time budgets for p95 | 0.5 h | done |
+| P3b-10 | "Qualifies for stage" verdict | 1.5 h | done |
 
 #### P3b-1 `--repeat k`
 - **Depends on:** P1-2.

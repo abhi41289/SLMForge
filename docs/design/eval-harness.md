@@ -49,7 +49,7 @@ targets/<app>/fixtures/*  ─┤
         │                               ├──► forge.integrations.deepeval  (LLMTestCase + BaseMetric)
         │                               └──► forge.integrations.promptfoo (provider + assertions)
         ▼
- forge.aggregate  ──► per model × stage × metric: rate, Wilson CI, pass^k, worst fixture,
+ forge.aggregate_v2 ──► per model × stage × metric: rate, Wilson CI, pass^k, worst fixture,
                       error rate, evidence label; per model × stage: p50/p95 latency, tokens, cost
 ```
 
@@ -377,7 +377,7 @@ If one of the 3 bug cases had crashed (error): under D1 the bug-catch rate is 2/
 | D4 | Wilson CI and minimum evidence use distinct cases, not trials (already proposed in `decisions.md`) | Wider CIs when k > 1 |
 | D5 | Rows carry `run_id` (schema v1.1, additive) | None |
 
-`forge.aggregate` implements D1, D2 and D4 as new functions. Nothing that feeds today's integrations or `forge report` changes until D1 to D3 are accepted.
+`forge.aggregate_v2` implements D1, D2 and D4 as new functions. Nothing that feeds today's integrations or `forge report` changes until D1 to D3 are accepted.
 
 ## 13. Open questions for review
 

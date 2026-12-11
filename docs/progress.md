@@ -1,16 +1,17 @@
 # Progress tracker
 
-Updated: 2026-12-09. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
+Updated: 2026-12-10. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
 
 Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = needs Abhishek. **[Mac]** = needs the Mac Mini with Ollama. **[agent]** = Cursor / Claude Code can do unblocked.
 
-## Current state (7 Dec 2026)
-- **Self-assessment:** 4.6 / 10. Direction and metrics are strong; evidence is too thin to rank models. Target ≥6.5 at M2.
-- **Milestone:** M0 done. Working towards **M1** (trustworthy unattended run on the patched Argus pin). **Blocked on you:** P3-4 (Argus upstream) and ideally P0-5 (Mac runner).
-- **Code:** collector (`forge run`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations, `forge.stats`, result schema v1 (`forge.schema`). Coverage gate 80%. AI PR review workflow present (needs Anthropic secret).
+## Current state (10 Dec 2026)
+- **Self-assessment:** 4.6 / 10. Direction and metrics are strong; evidence is too thin to rank models. Target ≥6.5 at M2. `forge recommend` now says "insufficient evidence" instead of implying a rank.
+- **Milestone:** M0 done. Working towards **M1** (trustworthy unattended run on the patched Argus pin). The recommendation code for **M2** is in place; the Mac run is not.
+- **Code:** collector (`forge run --repeat`), fixture server and self-test, outcome metrics, `forge.cases`, DeepEval and Promptfoo integrations (CIs, pass^k, insufficient-evidence label, generation-call p95), `forge.stats`, `forge.aggregate` (live qualify path), `forge.aggregate_v2` (proposed eval-harness v2 rules, PR #14), `forge recommend`, result schema v1 (`forge.schema`). Coverage gate 80%. A finished case floor is not reset by one partial extra case. A finished empty generation disqualifies generate. Resume refuses a different pin, seed, or fixture, and finishes specs stored on the generation header.
 - **CI:** hosted lane green (lint, types, unit 3.11/3.12, target validate, fixture self-test). Mac lane not registered yet.
-- **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 6 heal cases per model (3 cosmetic + 3 bug), 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed).
-- **PRs:** #1 to #11 merged on `main`.
+- **Evidence so far:** 1 live run, 2 models (qwen2.5:3b, llama3.2:3b), 12 heal cases, 1 trial. Found 2 Argus bugs; 0 false heals (only because nothing healed).
+- **PRs:** #1 to #12 and #14 merged on `main`; PR #13 adds the qualify verdict.
+- **AI PR review:** Claude Code Action workflow added (`.github/workflows/claude-review.yml`). Without `ANTHROPIC_API_KEY` the job skips and stays green; with the key it reviews Cursor bot PRs (`allowed_bots: cursor`). See [ai-review.md](ai-review.md).
 
 ## Who does what (7 Dec 2026)
 
@@ -22,7 +23,7 @@ Only you can do these. Sorted by how hard they block the critical path.
 | **P0 critical** | **P3-4** | Apply `argus-fixes/0001` and `0002` to Skopaq-AI/skopaq, merge, send the merged SHA | P3-7 re-pin → P3-8/P3-9 → **M1** | Yes — no trustworthy patched re-run without this |
 | **P0 critical** | **P0-5** | Register Mac Mini as runner (`self-hosted, macOS, ollama`); set `MAC_RUNNER=on`; Docker 4 GB + Ollama + uv + Node 20 | Mac CI, P3-8 (or run P3-8 manually), P4-3/4/6, P3b-6/7 | Yes for live matrix; agents can still build harness offline |
 | High | **P0-4** | Branch protection on `main` (require PR + status checks; block force push) | Safer agent work | Soft |
-| High | **AI review secret** | Add repo secret `ANTHROPIC_API_KEY` (workflow reads only this; see [ai-review.md](ai-review.md)) | Claude PR reviews fire | Soft — workflow already merged; missing key fails the `review` check |
+| High | **AI review secret** | Add repo secret `ANTHROPIC_API_KEY` (workflow reads only this; see [ai-review.md](ai-review.md)) | Claude PR reviews fire | Soft — workflow already merged; without the key the `review` job skips and stays green |
 | Medium | **P0-6** | Ask TCS in writing about the open-source side project | Phase 7 / M5 only | No for private demo |
 | Medium | **P1-5** | Book first 3 validation conversations | Phase 5 schedule | Later |
 | Later | **P2b-4** | Held-out seeds on the Mac Mini only | Contamination guard when public | Later |
@@ -38,14 +39,12 @@ Each item is one PR against `main`. Agents work this list while you clear P3-4 /
 
 | Order | ID | What | Unblocks |
 | --- | --- | --- | --- |
-| 1 | **P3b-1** | `forge run --repeat k` with trial index | Aggregates, M2 rigor |
-| 2 | **P3-10** | `error_rate` metric | Cleaner scoreboards |
-| 3 | **P3b-2** | Aggregates module (CIs, pass^k, p95) | DeepEval/Promptfoo tails |
+| 1-3 | ~~P3b-1, P3-10, P3b-2~~ | done in PR #13 / #14 | |
 | 4 | **P2-4** | Planted-bug taxonomy | Larger fixture set |
 | 5 | **P2-5** | shop-lite to 12 + 12 | Case count toward 30+30 |
 | 6 | **P2-6** | loan-form app 12 + 12 | Case count |
 | 7 | **P2-9** | admin-table 6 + 6 | Hits 30+30 |
-| 8 | **P3b-3..5, P3b-9, P3b-10** | Integrations, min evidence, budgets, "qualifies" | M2 reporting |
+| 8 | ~~P3b-3, P3b-4, P3b-9, P3b-10~~ (done, PR #13); **P3b-5** ok line | Case-count check | M2 reporting |
 | 9 | **P3-6, P0-7, P2-8** | Per-tier, LICENSES, title_contains (offline Done when) | Hardening |
 | 10 | **P3-5** | Model meta code + stubbed tests offline; **Done when** needs a Mac manifest | Offline shipable; Mac validates |
 | 11 | **P1-3, P1-4** | Fresh-context design review; Promptfoo granularity decision | Design gate |
@@ -132,7 +131,7 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 | P3-7 | Re-pin Argus to the fixed commit | agent | todo (needs P3-4) | |
 | P3-8 | **[Mac]** Re-run anchors on patched pin | Mac | todo (needs P3-7, P0-5 or manual Mac run) | |
 | P3-9 | **[Mac]** Determinism check | Mac | todo | |
-| P3-10 | `error_rate` metric | agent | in progress: in `cases.summarize` and `forge.aggregate`; integrations not yet | PR #14 |
+| P3-10 | `error_rate` metric | agent | done | `summarize`, both integrations (PR #13); `forge.aggregate_v2` (PR #14) |
 | P3-11 | Argus healer-guard proposal text | agent | todo (you post the issue) | |
 | P3-12 | **[Mac]** One cloud reference run | Mac | todo | |
 | P3-13 | Heal initial-status guard (gap G5, decision D3) | agent | todo | |
@@ -142,16 +141,16 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 | ID | Task | Owner | Status | Where |
 | --- | --- | --- | --- | --- |
 | P3b-0 | `forge.stats` | agent | done | PR #5 |
-| P3b-1 | `--repeat k` with trial index | agent | todo | |
-| P3b-2 | Aggregates module | agent | done (`forge.aggregate`; trial-aware, waits on P3b-1 for real repeats) | PR #14 |
-| P3b-3 | Aggregates in DeepEval and Promptfoo | agent | todo | |
-| P3b-4 | Minimum evidence rule | agent | in progress: evidence label in `forge.aggregate`; `min_cases` not yet in target.yaml | PR #14 |
-| P3b-5 | Case-count check | agent | todo | |
+| P3b-1 | `--repeat k` with trial index | agent | done | `forge run --repeat` (PR #13) |
+| P3b-2 | Aggregates module | agent | done | `forge.aggregate` (PR #13, live); `forge.aggregate_v2` (PR #14, proposed rules) |
+| P3b-3 | Aggregates in DeepEval and Promptfoo | agent | done | reason + `namedScores`; `reliability_report` (PR #13) |
+| P3b-4 | Minimum evidence rule | agent | done | `target.yaml` `min_cases` (PR #13) |
+| P3b-5 | Case-count check | agent | blocked | Checker prints the live count. The `ok` line waits on P2-5, P2-6 and P2-9 (now 3 + 3) |
 | P3b-6 | **[Mac]** Verify candidate set v1 | Mac | todo | |
 | P3b-7 | **[Mac]** Candidate-set run | Mac | todo | |
 | P3b-8 | Router and cascade policies | agent | todo | |
-| P3b-9 | Stage time budgets | agent | todo | |
-| P3b-10 | "Qualifies" verdict | agent | todo | |
+| P3b-9 | Stage time budgets | agent | done | `time_budget_s` in `target.yaml` (PR #13) |
+| P3b-10 | "Qualifies" verdict | agent | done | `forge recommend` (PR #13) |
 
 ### Phase 4: First report
 | ID | Task | Owner | Status | Where |
@@ -175,20 +174,29 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 
 ## Next up for an agent (no blockers)
 Gap list with evidence: [design/gap-analysis-2026-12-09.md](design/gap-analysis-2026-12-09.md). In this order; each is one PR:
-0. **P1-3** fresh-context review of eval-harness v2; accept or change decisions D1 to D5 (`decisions.md`), then switch the integrations to `forge.aggregate` (**P3b-3**).
-1. **P3b-1** `--repeat k` with trial index (`latest_rows` already keys on trial).
-2. **P3-13**, **P3-14**, **P1-6** (after D1 to D5).
-3. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
-4. **P2-6** loan-form app, **P2-9** admin-table app.
-5. **P3b-3**, **P3b-4**, **P3b-5**, **P3b-9**, **P3b-10**.
-6. **P3-6**, **P0-7**, **P2-8**; **P3-5** offline code (Mac validates Done when).
-7. **P1-3**, **P1-4**, **P2-7** offline + fake bridge (Mac discovery later), **P2b-1**, **P3-11**.
+0. **P1-3** fresh-context review of eval-harness v2; accept or change decisions D1 to D5 (`decisions.md`) and reconcile them with the 7 Dec decisions, then merge `forge.aggregate_v2` into `forge.aggregate` (one `MetricAggregate`).
+1. **P3-13**, **P3-14**, **P1-6** (after D1 to D5).
+2. **P2-4** bug taxonomy, then **P2-5** shop-lite to 12 + 12.
+3. **P2-6** loan-form app, **P2-9** admin-table app.
+4. **P3-6**, **P0-7**, **P2-8**; **P3-5** offline code (Mac validates Done when).
+5. **P1-4**, **P2-7** offline + fake bridge (Mac discovery later), **P2b-1**, **P3-11**.
 Skip **P4-2** until first-run raw rows/manifest are available.
+
+## Deploying a recommendation (needs you, then the Mac)
+The verdict code is ready. A model can be recommended only after this sequence:
+1. **[you] P3-4** Land `argus-fixes/0001` and `0002` on Skopaq-AI/skopaq, then **P3-7** re-pin.
+2. **[you] [Mac] P0-5** Register the self-hosted runner and set `MAC_RUNNER=on`.
+3. **[Mac] P3-8** `uv run forge run targets/argus --models ollama/qwen2.5:3b,ollama/llama3.2:3b --repeat 5 --seed 0`
+4. **[Mac]** `uv run forge recommend targets/argus`
+5. Grow fixtures to 30 cosmetic + 30 bug cases (P2-5, P2-6, P2-9). Until then the command is supposed to say insufficient evidence.
+6. After those fixtures exist, run the same `forge run --repeat 5` again, then `forge recommend`. Treat a `qualifies` line as a ranking only from that second run.
 
 ## Done log
 | Date | What | Where |
 | --- | --- | --- |
+| 10 Dec | Merged main into PR #13 (conflict with PR #14): PR #14's aggregates module moved to `forge.aggregate_v2` with its tests; duplicate `EvalCase.trial` removed; bridge counts spend before raising and keeps call seconds | PR #13 |
 | 9 Dec | Gap analysis (26 gaps); eval-harness v2 (schemas, formulas, aggregation, report sections); `forge.aggregate` (Wilson on distinct cases, pass^k, worst fixture, evidence, call-level p50/p95, error rate); `latest_rows` keys on trial | PR #14 |
+| 7 Dec | P3b-1 `--repeat`, P3-10 `error_rate`, P3b-2 aggregates, P3b-3 integration tails, P3b-4 minimum evidence, P3b-5 case-count warning, P3b-9 time budgets, P3b-10 `forge recommend` | PR #13 |
 | 7 Dec | Ownership split: you vs agent vs Mac; progress/roadmap refreshed after PRs #10–#11 | PR #12 |
 | 3 Dec | Automated AI PR review (Claude Code Action); needs `ANTHROPIC_API_KEY` | PR #11 |
 | 1 Dec | P1-2 result/manifest schema v1 (`forge.schema`); store validates on write; v0 rows still load | PR #10 |
