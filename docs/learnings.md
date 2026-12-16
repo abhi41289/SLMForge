@@ -4,6 +4,16 @@ A running record of what we learned building SLM Forge and why the plan changed.
 
 ---
 
+## 2026-12-16: No minimum is not the same as enough
+
+**What changed.** Discovery keeps no case floor, by decision. Before this, a metric with no floor reported evidence `ok`, so `forge recommend` could print a plain `qualifies` for discover from two fixtures, which reads like the 30-case verdicts for heal and generate.
+
+**Learnings.**
+- **A missing floor must be visible.** With only two fixtures, a floor of 30 would hold discovery at "insufficient evidence" for months, so no floor is the honest choice. The verdict now says `(discovery_coverage evidence unchecked, n=2)` so nobody reads it as a 30-case result.
+- **"Unchecked" does not block.** It is shown, not counted against the model. A metric that does have a floor still says "insufficient evidence" below it.
+
+---
+
 ## 2026-12-07: A recommendation is a verdict, and thin evidence is not a pass
 
 **What changed.** `forge run --repeat k` stores a trial index and resumes at the stored repeat count. `forge recommend` is the stage verdict. DeepEval and Promptfoo reasons carry the Wilson interval, pass^k and p95 for one metric; an assertion there can pass while `forge recommend` rejects the model on another bar, such as pass^5 or latency. Crashes are `error_rate` and no longer move the false-heal rate.

@@ -23,7 +23,7 @@ from typing import Any
 from deepeval.metrics import BaseMetric
 from deepeval.test_case import LLMTestCase
 
-from forge.aggregate import aggregate, evidence_count, format_verdict, qualifies
+from forge.aggregate import aggregate, enough_evidence, evidence_count, evidence_notes, format_verdict, qualifies
 from forge.cases import (
     BUG_CATCH,
     DISCOVERY_COVERAGE,
@@ -102,7 +102,7 @@ def reliability_report(
     for model in models:
         for stage in stages:
             ok, reasons = qualifies(model, stage, rows, thresholds=thresholds, time_budget_s=time_budget_s)
-            lines.append(format_verdict(model, stage, ok, reasons))
+            lines.append(format_verdict(model, stage, ok, reasons, evidence_notes(model, stage, rows)))
     return "\n".join(lines)
 
 
@@ -123,7 +123,7 @@ def _with_intervals(
         if row is None:
             out.append(case)
             continue
-        if row.evidence != "ok":
+        if not enough_evidence(row):
             reason = (
                 f"insufficient evidence (n={evidence_count(row)} < {row.min_cases}); "
                 f"p95 {row.p95_latency_s:.1f}s; {case.reason}"
@@ -133,6 +133,8 @@ def _with_intervals(
                 f"{case.reason}; CI [{row.ci_low:.3f}, {row.ci_high:.3f}] "
                 f"pass^{row.n_trials} {row.pass_hat_k:.0%}; p95 {row.p95_latency_s:.1f}s"
             )
+            if row.evidence == "unchecked":
+                reason += f"; evidence unchecked (n={row.n_cases}, no minimum)"
         if row.error_rate:
             reason += f"; error_rate {row.error_rate:.0%}"
         out.append(replace(case, reason=reason))

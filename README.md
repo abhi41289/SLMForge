@@ -96,7 +96,7 @@ Recommend a model for a stage from a stored run (no model calls):
 uv run forge recommend targets/argus --run <run_id>
 ```
 
-Each line is `qualifies`, `does not qualify: ...`, or `insufficient evidence`. Qualifying needs pass^5 at the stage bar, no false heal in any repeat, the worst fixture within 0.15 of the mean, and p95 inside the stage time budget. Generate and both heal metrics also need 30 distinct cases; discovery has no case floor. The fixtures on `main` are 3 cosmetic and 3 bug cases, so heal and generate stay insufficient evidence until those apps grow and a Mac run uses `--repeat 5`.
+Each line is `qualifies`, `does not qualify: ...`, or `insufficient evidence`. Qualifying needs pass^5 at the stage bar, no false heal in any repeat, the worst fixture within 0.15 of the mean, and p95 inside the stage time budget. Generate and both heal metrics also need 30 distinct cases; discovery has no case floor, so its line says `discovery_coverage evidence unchecked, n=N` beside the verdict. The fixtures on `main` are 3 cosmetic and 3 bug cases, so heal and generate stay insufficient evidence until those apps grow and a Mac run uses `--repeat 5`.
 
 Bridge integration test (real Argus checkout, canned LLM, real browser):
 

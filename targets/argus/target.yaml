@@ -34,6 +34,7 @@ min_cases:   # distinct (fixture, variant, spec) cases; repeats do not count
   bug_catch: 30
   heal_success: 30
   spec_executability: 30
+  # discovery_coverage: no floor on purpose (decisions.md, 16 Dec); its verdict says "evidence unchecked, n=N"
 time_budget_s:   # provisional p95 per bridge call, seconds
   discover: 300
   generate: 600

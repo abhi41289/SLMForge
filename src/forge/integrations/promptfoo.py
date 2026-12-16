@@ -22,7 +22,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from forge.aggregate import MetricAggregate, aggregate, evidence_count
+from forge.aggregate import MetricAggregate, aggregate, enough_evidence, evidence_count
 from forge.bridge import BridgeClient
 from forge.cases import (
     BUG_CATCH,
@@ -204,7 +204,7 @@ def _with_aggregate(
     if row is None:
         return result
     named = _named(row)
-    if row.evidence != "ok":
+    if not enough_evidence(row):
         reason = f"insufficient evidence (n={evidence_count(row)} < {row.min_cases})"
         if findings:
             reason += "; findings, not a verdict: " + "; ".join(findings[:5])
@@ -212,6 +212,8 @@ def _with_aggregate(
     tail = f"; rate {row.rate:.0%} CI [{row.ci_low:.3f}, {row.ci_high:.3f}] pass^{row.n_trials} {row.pass_hat_k:.0%}"
     if row.error_rate:
         tail += f"; error_rate {row.error_rate:.0%}"
+    if row.evidence == "unchecked":
+        tail += f"; evidence unchecked (n={row.n_cases}, no minimum)"
     return {**result, "reason": str(result["reason"]) + tail, "namedScores": named}
 
 
