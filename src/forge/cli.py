@@ -7,7 +7,7 @@ from typing import Any
 
 import typer
 
-from forge.aggregate import aggregate, format_verdict, qualifies
+from forge.aggregate import aggregate, evidence_notes, format_verdict, qualifies
 from forge.answer_key import fixture_hash, load_answer_key
 from forge.bridge import BridgeClient
 from forge.cases import cases_from_rows, generation_call_seconds
@@ -179,7 +179,7 @@ def recommend(
     for model in models:
         for stage in stages:
             ok, reasons = qualifies(model, stage, rows, thresholds=t.thresholds, time_budget_s=t.time_budget_s)
-            typer.echo(format_verdict(model, stage, ok, reasons))
+            typer.echo(format_verdict(model, stage, ok, reasons, evidence_notes(model, stage, rows)))
 
 
 @fixture_app.command("serve")

@@ -49,7 +49,7 @@ class MetricAggregate:
     p95_latency_s: float
     p95_tokens: float
     error_rate: float
-    evidence: str  # "ok" | "insufficient"
+    evidence: str  # "ok" | "insufficient" | "unchecked" (no minimum set for this metric)
     min_cases: int = 0
     n_complete: int = 0  # scored cases that have ``repeat`` trials
     qualify_pass_hat: float = 0.0  # pass^5, the qualification bar
@@ -78,6 +78,24 @@ def aggregate(
         for key, group in grouped.items()
     ]
     return sorted(rows, key=lambda row: (row.model, row.stage, row.metric))
+
+
+def enough_evidence(row: MetricAggregate) -> bool:
+    """True unless the metric has a minimum and too few complete cases. ``unchecked`` counts as enough."""
+    return row.evidence != "insufficient"
+
+
+def evidence_notes(model: str, stage: str, rows: Sequence[MetricAggregate]) -> tuple[str, ...]:
+    """Notes for metrics with no case minimum, e.g. ``discovery_coverage evidence unchecked, n=2``.
+
+    They do not block a verdict, but a verdict from two cases must say so (decision 16 Dec).
+    """
+    wanted = STAGE_METRICS.get(stage, ())
+    return tuple(
+        f"{row.metric} evidence unchecked, n={row.n_cases}"
+        for row in rows
+        if row.model == model and row.stage == stage and row.metric in wanted and row.evidence == "unchecked"
+    )
 
 
 def evidence_count(row: MetricAggregate) -> int:
@@ -117,12 +135,12 @@ def qualifies(
         if row is None:
             thin = True
             reasons.append(f"insufficient evidence (missing {metric})")
-        elif row.evidence != "ok":
+        elif not enough_evidence(row):
             thin = True
             reasons.append(f"insufficient evidence (n={evidence_count(row)} < {row.min_cases})")
     if thin:
         for row in by_metric.values():
-            if row.evidence == "ok":
+            if enough_evidence(row):
                 reasons.extend(_metric_reasons(row, thresholds, qualify_k))
         return False, tuple(reasons)
     for metric in wanted:
@@ -136,13 +154,17 @@ def qualifies(
     return (not reasons), tuple(reasons)
 
 
-def format_verdict(model: str, stage: str, ok: bool, reasons: Sequence[str]) -> str:
-    """One line: qualifies, does not qualify, or insufficient evidence."""
+def format_verdict(model: str, stage: str, ok: bool, reasons: Sequence[str], notes: Sequence[str] = ()) -> str:
+    """One line: qualifies, does not qualify, or insufficient evidence.
+
+    ``notes`` (from ``evidence_notes``) are added in brackets to a qualifies or does-not-qualify line.
+    """
     if any(reason.startswith("insufficient evidence") for reason in reasons):
         return f"{model} {stage}: " + "; ".join(reasons)
+    tail = f" ({'; '.join(notes)})" if notes else ""
     if ok:
-        return f"{model} {stage}: qualifies"
-    return f"{model} {stage}: does not qualify: " + "; ".join(reasons)
+        return f"{model} {stage}: qualifies{tail}"
+    return f"{model} {stage}: does not qualify{tail}: " + "; ".join(reasons)
 
 
 def _metric_reasons(row: MetricAggregate, thresholds: dict[str, float], qualify_k: int) -> list[str]:
@@ -232,7 +254,8 @@ def _one(
     ]
     all_rows = [trial for trials in by_case.values() for trial in trials]
     error_rate = sum(1 for trial in all_rows if trial.outcome == "error") / len(all_rows) if all_rows else 0.0
-    evidence = "insufficient" if floor and n_complete < floor else "ok"
+    # No minimum for this metric (discovery, decision 16 Dec) is "unchecked", never "ok".
+    evidence = "unchecked" if not floor else ("insufficient" if n_complete < floor else "ok")
     case_p95 = percentile(latencies, 95)
     call_p95 = percentile(call_seconds, 95)
     return MetricAggregate(

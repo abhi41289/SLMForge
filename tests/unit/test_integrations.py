@@ -82,6 +82,7 @@ def test_promptfoo_provider_and_assertions(fake_target: Target, tmp_path: Path) 
     assert covered["pass"] is True and covered["score"] == 1.0
     assert covered["reason"].startswith("found 4/4 flows")
     assert "CI [" in covered["reason"] and "pass^" in covered["reason"]
+    assert "evidence unchecked (n=1, no minimum)" in covered["reason"]
     assert covered["namedScores"]["rate"] == pytest.approx(covered["namedScores"]["pass_hat_k"])
 
 
@@ -129,6 +130,7 @@ def test_discovery_assertion_fails_when_a_later_trial_misses() -> None:
     result = pf.discovery_coverage(json.dumps(payload))
     assert result["pass"] is False
     assert result["score"] == pytest.approx(0.5)
+    assert "evidence unchecked" in result["reason"]
 
 
 def test_deepeval_report_counts_generation_call_time() -> None:

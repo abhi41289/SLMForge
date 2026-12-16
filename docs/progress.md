@@ -1,6 +1,6 @@
 # Progress tracker
 
-Updated: 2026-12-10. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
+Updated: 2026-12-16. Update this file in every PR that changes the status of a task. Task IDs, details and acceptance criteria are in [roadmap.md](roadmap.md); reasoning is in [learnings.md](learnings.md); the latest honest score is in [assessments/slm-forge-self-assessment.md](assessments/slm-forge-self-assessment.md).
 
 Status values: `done`, `in progress`, `blocked` (on what), `todo`. **[you]** = needs Abhishek. **[Mac]** = needs the Mac Mini with Ollama. **[agent]** = Cursor / Claude Code can do unblocked.
 
@@ -144,7 +144,7 @@ After you finish **P3-4**, agent does **P3-7** (re-pin). After **P0-5** (or a ma
 | P3b-1 | `--repeat k` with trial index | agent | done | `forge run --repeat` (PR #13) |
 | P3b-2 | Aggregates module | agent | done | `forge.aggregate` (PR #13, live); `forge.aggregate_v2` (PR #14, proposed rules) |
 | P3b-3 | Aggregates in DeepEval and Promptfoo | agent | done | reason + `namedScores`; `reliability_report` (PR #13) |
-| P3b-4 | Minimum evidence rule | agent | done | `target.yaml` `min_cases` (PR #13) |
+| P3b-4 | Minimum evidence rule | agent | done | `target.yaml` `min_cases` (PR #13); discovery has no floor and is labelled `unchecked` (decision 16 Dec) |
 | P3b-5 | Case-count check | agent | blocked | Checker prints the live count. The `ok` line waits on P2-5, P2-6 and P2-9 (now 3 + 3) |
 | P3b-6 | **[Mac]** Verify candidate set v1 | Mac | todo | |
 | P3b-7 | **[Mac]** Candidate-set run | Mac | todo | |
@@ -194,6 +194,7 @@ The verdict code is ready. A model can be recommended only after this sequence:
 ## Done log
 | Date | What | Where |
 | --- | --- | --- |
+| 16 Dec | Discovery has no case floor (decision); its evidence is `unchecked`, not `ok`, and `forge recommend`, DeepEval and Promptfoo say so beside the verdict. Closes eval-harness open question 5 | this PR |
 | 10 Dec | Merged main into PR #13 (conflict with PR #14): PR #14's aggregates module moved to `forge.aggregate_v2` with its tests; duplicate `EvalCase.trial` removed; bridge counts spend before raising and keeps call seconds | PR #13 |
 | 9 Dec | Gap analysis (26 gaps); eval-harness v2 (schemas, formulas, aggregation, report sections); `forge.aggregate` (Wilson on distinct cases, pass^k, worst fixture, evidence, call-level p50/p95, error rate); `latest_rows` keys on trial | PR #14 |
 | 7 Dec | P3b-1 `--repeat`, P3-10 `error_rate`, P3b-2 aggregates, P3b-3 integration tails, P3b-4 minimum evidence, P3b-5 case-count warning, P3b-9 time budgets, P3b-10 `forge recommend` | PR #13 |
